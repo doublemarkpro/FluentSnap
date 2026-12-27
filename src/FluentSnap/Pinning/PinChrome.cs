@@ -9,12 +9,37 @@ internal enum PinAction { None, Copy, More, Close, TopMost, Opacity }
 // Hover controls are painted over the preview only. They never become part of the bitmap.
 internal static class PinChrome
 {
+    // Composite the backdrop, image and controls before publishing any pixels.
+    // A 30,000 px scroll capture or a zoomed image must not allocate a second
+    // window-sized surface. Limit each temporary 32-bit buffer to about 8 MiB.
+    internal const int BufferPixels = 2 * 1024 * 1024;
+
+    internal static IEnumerable<Rectangle> Bands(Rectangle dirty)
+    {
+        if (dirty.Width <= 0 || dirty.Height <= 0) yield break;
+        int rows = Math.Max(1, BufferPixels / dirty.Width);
+        for (int y = dirty.Top; y < dirty.Bottom; y += rows)
+            yield return new Rectangle(dirty.Left, y, dirty.Width, Math.Min(rows, dirty.Bottom - y));
+    }
+
+    internal static void Paint(Graphics target, Rectangle clip, Bitmap image, Size client, bool pinned,
+        Rectangle bar, PinAction hovered, float scale, string? notice, int opacityPercent)
+    {
+        foreach (var band in Bands(Rectangle.Intersect(clip, new Rectangle(Point.Empty, client))))
+        {
+            // Allocate translates client coordinates to the buffer's origin.
+            using var buffer = BufferedGraphicsManager.Current.Allocate(target, band);
+            Draw(buffer.Graphics, image, client, pinned, bar, hovered, scale, notice, opacityPercent);
+            buffer.Render();
+        }
+    }
+
     public static void Draw(Graphics g, Bitmap image, Size client, bool pinned, Rectangle bar,
         PinAction hovered, float scale, string? notice, int opacityPercent = 100)
     {
         var content = new Rectangle(1, 1, client.Width - 2, client.Height - 2);
         if (content.Width < 1 || content.Height < 1) return;
-        if (Image.IsAlphaPixelFormat(image.PixelFormat))
+        if (Image.IsAlphaPixelFormat(image.PixelFormat) || content.Size != image.Size)
             g.FillRectangle(Brushes.White, content);
         if (content.Size == image.Size)
             g.DrawImageUnscaled(image, 1, 1);

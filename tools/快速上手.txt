@@ -2,9 +2,10 @@ FluentSnap 快速上手　｜　Windows x64
 
 安装与启动
 
-  安装版　双击 FluentSnap-Setup-x64.exe，按向导安装。默认仅为当前用户安装，已包含运行时。
+  轻量安装版　双击 FluentSnap-Setup-x64.exe，复用本机 x64 .NET 10 桌面运行时与 Windows App Runtime 2.x（至少 2.7）。缺少依赖时可按提示下载离线包。
+  离线安装版　双击 FluentSnap-Setup-Offline-x64.exe，已包含运行时。适合新电脑或覆盖安装旧版 Setup。
   便携版　完整解压 FluentSnap-win-x64.zip，双击文件夹内的 FluentSnap.exe。已包含运行时。
-  轻量版　完整解压 FluentSnap-lite-x64.zip 后运行。需要 x64 .NET 10 桌面运行时和兼容的 Windows App Runtime 2.x。
+  轻量版　完整解压 FluentSnap-lite-x64.zip 后运行。与轻量安装版共用运行时要求。
 
   使用 ZIP 版时，请保留同目录下的文件和子目录。切换版本前请先从托盘退出。
   「开机自启动」默认关闭。启用后，登录 Windows 时 FluentSnap 会静默启动并留在系统托盘。
@@ -14,7 +15,7 @@ FluentSnap 快速上手　｜　Windows x64
 
   1. 按 Ctrl + Alt + A，直接拖动框选，或悬停后单击目标窗口。开始框选前按 Tab 切换窗口吸附。
   2. 选区旁可画箭头、矩形、椭圆，添加文字或遮盖敏感内容。输入文字后按 Enter 确认。
-  3. 双击选区或按 Enter 复制，回到聊天窗口按 Ctrl + V 粘贴。也可按 Ctrl + S 保存 PNG。
+  3. 双击选区或按 Enter 复制，回到聊天窗口按 Ctrl + V 粘贴。想留在桌面上对照，按一下空格或在选区内单击鼠标中键即可贴图。Ctrl + S 保存 PNG。
 
   M 开关像素放大镜。方向键每次移动一个像素，Ctrl + 方向键调整左边或上边，Shift + 方向键调整右边或下边。
   Ctrl + Z 撤销，Ctrl + Y 重做，Esc 或右键取消截图。进入编辑器后双击图片也能复制。
@@ -33,7 +34,8 @@ FluentSnap 快速上手　｜　Windows x64
 
 把图片贴在桌面上
 
-  Ctrl + P 在选区或编辑器中贴出当前图片，保留已有标注。
+  框选完成后按空格或在选区内单击中键（按下滚轮）直接贴图，保留已有标注和剪贴板内容。
+  Ctrl + P 在选区和编辑器中都可以贴图。输入文字时仍可正常打空格，先按 Enter 确认文字再贴图。
   Ctrl + Alt + P 贴出剪贴板中的图片，Ctrl + Alt + H 隐藏或显示全部贴图。
   拖动贴图可移动，滚轮缩放，按住 Ctrl 滚动可调整不透明度。按 T 切换置顶，Ctrl + 0 恢复原始大小。
   悬停可显示工具栏，右键可打开菜单。双击或按 Esc 关闭当前贴图。重要贴图请先用 Ctrl + S 保存。

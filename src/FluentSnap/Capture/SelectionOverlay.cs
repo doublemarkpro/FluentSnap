@@ -13,6 +13,7 @@ internal sealed class SelectionOverlay : Form
     private readonly Rectangle _desktop;
     private readonly bool _windowMode;
     private readonly SelectionSession _session;
+    private readonly SelectionPinGesture _pin;
     private readonly CopyGesture _copy = new();
     private bool _copyOnRelease;
     private bool _showLoupe = true;
@@ -32,6 +33,8 @@ internal sealed class SelectionOverlay : Form
     private bool _closing;
 
     public CaptureResult? Result { get; private set; }
+    private bool PinBusy => _closing || _input != null || _pressed != null || _copyOnRelease;
+    private bool MiddleBusy => PinBusy || ModifierKeys != Keys.None || (MouseButtons & ~MouseButtons.Middle) != 0;
 
     public SelectionOverlay(Bitmap frame, Rectangle desktop, List<Rectangle> windows, bool windowOnly)
     {
@@ -39,6 +42,7 @@ internal sealed class SelectionOverlay : Form
         _desktop = desktop;
         _windowMode = windowOnly;
         _session = new SelectionSession(frame, windows, windowOnly);
+        _pin = new SelectionPinGesture(_session);
         AutoScaleMode = AutoScaleMode.None;
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
@@ -117,15 +121,23 @@ internal sealed class SelectionOverlay : Form
 
     protected override void WndProc(ref Message m)
     {
-        const int wmDisplayChange = 0x007E;
+        const int wmDisplayChange = 0x007E, wmMouseWheel = 0x020A, wmMouseHWheel = 0x020E;
+        if (m.Msg is wmMouseWheel or wmMouseHWheel) _pin.Reset();
         if (m.Msg == wmDisplayChange && !_closing && IsHandleCreated)
             BeginInvoke(Close);
         base.WndProc(ref m);
     }
 
+    protected override void OnMouseCaptureChanged(EventArgs e)
+    {
+        if (!Capture) _pin.Reset();
+        base.OnMouseCaptureChanged(e);
+    }
+
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
         _copy.Reset();
+        _pin.Reset();
         if (_input != null && keyData is Keys.Escape or Keys.Enter)
         {
             EndText(keyData == Keys.Enter);
@@ -150,6 +162,12 @@ internal sealed class SelectionOverlay : Form
         }
         if (!_session.Ready || _session.Dragging || _input != null)
             return base.ProcessCmdKey(ref msg, keyData);
+        // Bit 30 is set for auto-repeat, including Space held through a drag.
+        if (_pin.Space(keyData, ((long)msg.LParam & (1L << 30)) != 0, MouseButtons, PinBusy))
+        {
+            Finish(CaptureAction.Pin);
+            return true;
+        }
         switch (keyData)
         {
             case Keys.Enter:
@@ -237,6 +255,7 @@ internal sealed class SelectionOverlay : Form
         };
         Controls.Add(_input);
         _input.Focus();
+        Invalidate();
     }
 
     private void EndText(bool commit)
@@ -254,9 +273,19 @@ internal sealed class SelectionOverlay : Form
 
     protected override void OnMouseDown(MouseEventArgs e)
     {
+        _pin.Reset();
         if (e.Button == MouseButtons.Right)
         {
             Close();
+            return;
+        }
+        if (e.Button == MouseButtons.Middle)
+        {
+            if (_pin.Press(e.Location, _toolbar, MiddleBusy, Environment.TickCount64))
+            {
+                _copy.Reset();
+                Capture = true;
+            }
             return;
         }
         if (e.Button != MouseButtons.Left || _closing || _copyOnRelease) return;
@@ -311,6 +340,7 @@ internal sealed class SelectionOverlay : Form
     protected override void OnMouseMove(MouseEventArgs e)
     {
         if (_closing || _copyOnRelease) return;
+        _pin.Move(e.Location, _toolbar);
         _copy.Move(e.Location);
         if (e.Location != _cursor) HideCorner();
         _cursor = e.Location;
@@ -342,6 +372,12 @@ internal sealed class SelectionOverlay : Form
 
     protected override void OnMouseUp(MouseEventArgs e)
     {
+        if (e.Button == MouseButtons.Middle)
+        {
+            if (_pin.Release(e.Location, _toolbar, MiddleBusy, Environment.TickCount64))
+                Finish(CaptureAction.Pin);
+            return;
+        }
         if (e.Button != MouseButtons.Left || _closing) return;
         _cursor = e.Location;
         if (_copyOnRelease)
@@ -475,42 +511,40 @@ internal sealed class SelectionOverlay : Form
 
     private Rectangle DrawHint(Graphics g, float scale)
     {
-        var r = _session.Area;
-        string dimensions = r.IsEmpty ? "" : $"{r.Width} × {r.Height} px";
-        string action = _windowMode ? "单击选择窗口" : _session.Marquee ? "松开标注" :
-            _session.SnapWindows ? "单击选窗口，拖动框选   ·   Tab 关闭吸附" :
-            _session.CanSnap ? "拖动框选   ·   Tab 开启吸附" : "拖动框选";
-        string hint = _session.Ready ? _session.Dragging ? dimensions : $"{dimensions}   ·   双击复制" :
-            (r.IsEmpty ? action : $"{dimensions}   ·   {action}") + "   ·   M 放大镜   ·   Esc 取消";
         using var font = new Font("Microsoft YaHei UI", (_session.Ready ? 12 : 14) * scale, GraphicsUnit.Pixel);
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        float padding = (_session.Ready ? 8 : 15) * scale, vertical = (_session.Ready ? 5 : 9) * scale;
-        var size = g.MeasureString(hint, font);
-        if (size.Width + 2 * padding > _monitor.Width)
+        string hint;
+        RectangleF box;
+        if (_toolbar != null && _session.Ready && !_session.Dragging)
         {
-            hint = _session.Ready ? dimensions : _windowMode ? "单击选择窗口" : "拖动框选   ·   M 放大镜";
-            size = g.MeasureString(hint, font);
+            (hint, box) = _toolbar.SelectionHint(g, font, _session, _input != null);
+            if (box.IsEmpty) return Rectangle.Empty;
         }
-        float w = size.Width + 2 * padding, h = size.Height + 2 * vertical;
-        if (w > _monitor.Width || h > _monitor.Height) return Rectangle.Empty;
-        float x = _monitor.Left + (_monitor.Width - w) / 2, y = _monitor.Top + 28 * scale;
-        if (_session.Ready && !_session.Dragging)
+        else
         {
-            x = Math.Clamp(r.Left, _monitor.Left, _monitor.Right - w);
-            y = r.Top - h - 9 * scale;
-            if (y < _monitor.Top) y = r.Bottom + 9 * scale;
-            if (y + h > _monitor.Bottom)
+            var r = _session.Area;
+            string dimensions = r.IsEmpty ? "" : $"{r.Width} × {r.Height} px";
+            string action = _windowMode ? "单击选择窗口" : _session.Marquee ? "松开标注" :
+                _session.SnapWindows ? "单击选窗口，拖动框选   ·   Tab 关闭吸附" :
+                _session.CanSnap ? "拖动框选   ·   Tab 开启吸附" : "拖动框选";
+            hint = _session.Ready ? dimensions :
+                (r.IsEmpty ? action : $"{dimensions}   ·   {action}") + "   ·   M 放大镜   ·   Esc 取消";
+            float padding = (_session.Ready ? 8 : 15) * scale, vertical = (_session.Ready ? 5 : 9) * scale;
+            var size = g.MeasureString(hint, font);
+            if (size.Width + 2 * padding > _monitor.Width)
             {
-                x = _monitor.Left + (_monitor.Width - w) / 2;
-                y = _monitor.Top + 12 * scale;
+                hint = _session.Ready ? dimensions : _windowMode ? "单击选择窗口" : "拖动框选   ·   M 放大镜";
+                size = g.MeasureString(hint, font);
             }
+            float w = size.Width + 2 * padding, h = size.Height + 2 * vertical;
+            if (w > _monitor.Width || h > _monitor.Height) return Rectangle.Empty;
+            box = new RectangleF(_monitor.Left + (_monitor.Width - w) / 2, _monitor.Top + 28 * scale, w, h);
         }
-        var box = new RectangleF(x, y, w, h);
-        if (_toolbar != null && (_toolbar.Main.IntersectsWith(box) || _toolbar.Options.IntersectsWith(box))) return Rectangle.Empty;
         using var background = new SolidBrush(Color.FromArgb(235, 23, 32, 47));
         g.FillRoundedRectangle(background, box, new SizeF(7 * scale, 7 * scale));
-        g.DrawString(hint, font, Brushes.White, x + padding, y + vertical);
+        using var format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+        g.DrawString(hint, font, Brushes.White, box, format);
         return Rectangle.Ceiling(box);
     }
 }

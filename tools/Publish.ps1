@@ -1,9 +1,9 @@
 #Requires -Version 7.0
 <#
 .SYNOPSIS
-生成轻量版和便携版、安装程序、文件级差分包、签名更新清单和 SHA256SUMS.txt。只生成本地文件，不上传。
+生成轻量版和便携版、轻量与离线安装程序、文件级差分包、签名更新清单和 SHA256SUMS.txt。只生成本地文件，不上传。
 .EXAMPLE
-pwsh -File tools/Publish.ps1 -Version 0.6.0 -OutputDirectory artifacts/release-0.6 -SigningKeyPath $env:FLUENTSNAP_KEY -PreviousDirectory artifacts/release-0.5 -PreviousVersion 0.5.0
+pwsh -File tools/Publish.ps1 -Version 0.7.0 -OutputDirectory artifacts/release-0.7 -SigningKeyPath $env:FLUENTSNAP_KEY -PreviousDirectory artifacts/release-0.6 -PreviousVersion 0.6.0
 .DESCRIPTION
 密钥须为仓库外的 ECDSA P-256 PKCS#8 PEM，公钥须与 ReleaseKey.cs 一致。
 默认在常用安装目录查找 Inno Setup 6。可用 -IsccPath 指定 ISCC.exe，或用 -SkipSetup 跳过安装包。
@@ -28,7 +28,7 @@ $project = Join-Path $root 'src/FluentSnap/FluentSnap.csproj'
 $keySource = Join-Path $root 'src/FluentSnap/Updates/ReleaseKey.cs'
 $guide = Join-Path $PSScriptRoot '快速上手.txt'
 $setupScript = Join-Path $PSScriptRoot 'Setup.iss'
-$setupName = 'FluentSnap-Setup-x64.exe'
+$setupNames = @{ lite = 'FluentSnap-Setup-x64.exe'; win = 'FluentSnap-Setup-Offline-x64.exe' }
 $sha256 = [System.Security.Cryptography.HashAlgorithmName]::SHA256
 
 function Assert-ReleaseVersion([string] $Value) {
@@ -54,9 +54,14 @@ function Resolve-InnoCompiler([string] $Path) {
     throw '找不到 Inno Setup 6。请先安装，或用 -IsccPath 指定 ISCC.exe。仅生成常规发行包时可用 -SkipSetup。'
 }
 
-function New-ReleaseSetup([string] $Compiler, [string] $Directory, [string] $Release) {
-    $source = Join-Path $Directory 'FluentSnap-win-x64'
-    if (-not [IO.File]::Exists((Join-Path $source 'coreclr.dll'))) { throw '便携版缺少自带的 .NET 运行时。' }
+function New-ReleaseSetup([string] $Compiler, [string] $Directory, [string] $Release, [string] $Flavor) {
+    $source = Join-Path $Directory "FluentSnap-$Flavor-x64"
+    $setupName = $setupNames[$Flavor]
+    if ([IO.File]::Exists((Join-Path $source 'coreclr.dll')) -ne ($Flavor -eq 'win')) {
+        throw "安装包与目标运行时类型不符 $setupName"
+    }
+    $defines = @()
+    if ($Flavor -eq 'lite') { $defines += '/DLiteSetup=1' }
     # The Simplified Chinese translation is shipped separately from the Inno 6 compiler.
     $messages = Join-Path $root 'artifacts/tool-cache/ChineseSimplified-6.7.4.isl'
     if (-not [IO.File]::Exists($messages)) {
@@ -66,7 +71,7 @@ function New-ReleaseSetup([string] $Compiler, [string] $Directory, [string] $Rel
     if ((Get-FileHash -LiteralPath $messages -Algorithm SHA256).Hash -ne '7D544B9BB1D142CFA11F2E5D3CC8ABE2E55F8E066C5124E3772675AA236E1278') {
         throw '安装向导语言文件校验失败。'
     }
-    & $Compiler '/Q' "/DAppVersion=$Release" "/DSourceDir=$source" "/DChineseMessages=$messages" "/O$Directory" $setupScript | Out-Host
+    & $Compiler '/Q' @defines "/DAppVersion=$Release" "/DSourceDir=$source" "/DChineseMessages=$messages" "/O$Directory" $setupScript | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "安装包编译失败，退出码 $LASTEXITCODE。" }
     $output = Join-Path $Directory $setupName
     if (-not [IO.File]::Exists($output) -or [IO.FileInfo]::new($output).Length -eq 0) {
@@ -86,7 +91,7 @@ function Write-ReleaseChecksums([string] $Directory, [object[]] $Packages, [bool
             $package.full.name
             if ($package.delta) { $package.delta.name }
         }
-        if ($IncludeSetup) { $setupName }
+        if ($IncludeSetup) { $setupNames.Values }
         'updates.json'
         'updates.sig'
     )
@@ -326,6 +331,8 @@ try {
 }
 finally { $signingKey.Dispose() }
 
-if (-not $SkipSetup) { New-ReleaseSetup $iscc $out $Version }
+if (-not $SkipSetup) {
+    foreach ($flavor in 'lite', 'win') { New-ReleaseSetup $iscc $out $Version $flavor }
+}
 Write-ReleaseChecksums $out $packages (-not $SkipSetup)
 Write-Host "FluentSnap $Version 的发行文件、签名清单和 SHA256SUMS.txt 已生成到 $out"

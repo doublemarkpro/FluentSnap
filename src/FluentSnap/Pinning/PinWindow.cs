@@ -18,7 +18,7 @@ internal sealed class PinWindow : Form
 
     private float DpiScale => DeviceDpi / 96f;
     private int OpacityPercent => (int)Math.Round(Opacity * 100);
-    private Rectangle Bar => _inside && _dragOffset == null
+    private Rectangle Bar => _inside
         ? PinChrome.Bar(ClientSize, DpiScale) : Rectangle.Empty;
     protected override bool ShowWithoutActivation => _restore;
 
@@ -33,8 +33,9 @@ internal sealed class PinWindow : Form
         TopMost = true;
         MaximizeBox = MinimizeBox = false;
         Cursor = Cursors.SizeAll;
-        // Avoid a full window-sized double buffer at 4K and high zoom levels.
-        SetStyle(ControlStyles.Opaque | ControlStyles.ResizeRedraw | ControlStyles.StandardDoubleClick, true);
+        // PinChrome buffers only the dirty region, including for long or zoomed pins.
+        SetStyle(ControlStyles.Opaque | ControlStyles.AllPaintingInWmPaint |
+            ControlStyles.ResizeRedraw | ControlStyles.StandardDoubleClick, true);
         SetInitialBounds(selection);
         BuildMenu();
         _noticeTimer.Tick += (_, _) =>
@@ -98,34 +99,31 @@ internal sealed class PinWindow : Form
     }
 
     protected override void OnPaint(PaintEventArgs e) =>
-        PinChrome.Draw(e.Graphics, _image, ClientSize, TopMost, Bar, _hovered, DpiScale, _notice, OpacityPercent);
+        PinChrome.Paint(e.Graphics, e.ClipRectangle, _image, ClientSize, TopMost, Bar,
+            _hovered, DpiScale, _notice, OpacityPercent);
 
     protected override void OnMouseEnter(EventArgs e)
     {
         base.OnMouseEnter(e);
-        _inside = true;
-        UpdateHover(PointToClient(MousePosition));
-        InvalidateBar();
+        if (_dragOffset == null) UpdateHover(PointToClient(MousePosition));
     }
 
     protected override void OnMouseLeave(EventArgs e)
     {
         base.OnMouseLeave(e);
-        InvalidateBar();
-        _inside = false;
-        _hovered = PinAction.None;
-        Cursor = Cursors.SizeAll;
+        // Native mouse tracking may briefly leave a fast-moving window. Keep the
+        // chrome stable until capture ends, then reconcile the actual cursor once.
+        if (_dragOffset == null) UpdateHover(new Point(-1, -1));
     }
 
-    private void InvalidateBar()
+    private void InvalidateBar(Rectangle bar, bool hintChanged)
     {
-        var bar = Bar;
         if (bar.IsEmpty) return;
         int pad = (int)Math.Ceiling(5 * DpiScale);
         var pin = PinChrome.StatusButtons(bar).Pin;
-        if (!pin.IsEmpty)
+        if (!pin.IsEmpty) bar = Rectangle.Union(pin, bar);
+        if (hintChanged && _notice == null)
         {
-            bar = Rectangle.Union(pin, bar);
             int hint = (int)Math.Ceiling(48 * DpiScale);
             Invalidate(new Rectangle(0, ClientSize.Height - hint, ClientSize.Width, hint));
         }
@@ -134,11 +132,16 @@ internal sealed class PinWindow : Form
 
     private void UpdateHover(Point location)
     {
-        var action = PinChrome.HitTest(Bar, location);
-        if (action == _hovered) return;
+        var previousBar = Bar;
+        _inside = ClientRectangle.Contains(location);
+        var bar = Bar;
+        var action = PinChrome.HitTest(bar, location);
+        if (action == _hovered && bar == previousBar) return;
+        bool hintChanged = _hovered is PinAction.TopMost or PinAction.Opacity ||
+            action is PinAction.TopMost or PinAction.Opacity;
         _hovered = action;
         Cursor = action == PinAction.None ? Cursors.SizeAll : Cursors.Hand;
-        InvalidateBar();
+        InvalidateBar(bar.IsEmpty ? previousBar : bar, hintChanged);
     }
 
     protected override void OnMouseDown(MouseEventArgs e)
@@ -152,7 +155,7 @@ internal sealed class PinWindow : Form
             Close();
             return;
         }
-        InvalidateBar();
+        UpdateHover(e.Location);
         _dragOffset = e.Location;
         Capture = true;
     }
@@ -161,7 +164,12 @@ internal sealed class PinWindow : Form
     {
         base.OnMouseMove(e);
         if (_dragOffset is { } offset)
-            Location = MousePosition - (Size)offset;
+        {
+            // Keep the original grab point fixed. Moving the HWND preserves
+            // the composited pixels and should not invalidate the client area.
+            Point target = MousePosition - (Size)offset;
+            if (Location != target) Location = target;
+        }
         else
             UpdateHover(e.Location);
     }
@@ -172,7 +180,7 @@ internal sealed class PinWindow : Form
         if (!Capture && _dragOffset != null)
         {
             _dragOffset = null;
-            InvalidateBar();
+            UpdateHover(PointToClient(MousePosition));
         }
     }
 
@@ -189,8 +197,7 @@ internal sealed class PinWindow : Form
         _pressed = PinAction.None;
         _dragOffset = null;
         Capture = false;
-        UpdateHover(e.Location);
-        InvalidateBar();
+        UpdateHover(PointToClient(MousePosition));
         if (action != _hovered) return;
         switch (action)
         {

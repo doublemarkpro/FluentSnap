@@ -15,7 +15,7 @@ internal sealed class SelectionToolbar
         ("Arrow", "箭头"), ("Pen", "画笔"), ("Mosaic", "马赛克"), ("Cover", "纯色遮盖"), ("Text", "文字"),
         ("Undo", "撤销  Ctrl+Z"), ("Redo", "重做  Ctrl+Y"),
         ("Ocr", "提取文字  Ctrl+T"), ("Scroll", "滚动长截图  Ctrl+L"),
-        ("Pin", "贴图  Ctrl+P"), ("Save", "另存为  Ctrl+S"), ("Edit", "在编辑器中打开"),
+        ("Pin", "贴图  选区内按中键 / 空格 / Ctrl+P"), ("Save", "另存为  Ctrl+S"), ("Edit", "在编辑器中打开"),
         ("Cancel", "取消  Esc"), ("Done", "双击选区或按 Enter 复制")
     ];
 
@@ -102,6 +102,43 @@ internal sealed class SelectionToolbar
 
     internal bool Contains(Point p) => Main.Contains(p) || Options.Contains(p);
     internal Button? Hit(Point p) => _buttons.Find(b => b.Bounds.Contains(p));
+
+    internal (string Text, RectangleF Box) SelectionHint(Graphics g, Font font, SelectionSession session, bool editing)
+    {
+        var r = session.Area;
+        float scale = session.Scale;
+        string dimensions = $"{r.Width} × {r.Height} px";
+        const string shortcuts = "双击复制 · 中键 / 空格贴图";
+        string text = editing ? dimensions : $"{dimensions}   ·   {shortcuts}";
+        var size = g.MeasureString(text, font);
+        if (!editing && size.Width + 16 * scale > _monitor.Width)
+        {
+            text = $"{dimensions}\n{shortcuts}";
+            size = g.MeasureString(text, font);
+            if (size.Width + 16 * scale > _monitor.Width)
+            {
+                text = dimensions;
+                size = g.MeasureString(text, font);
+            }
+        }
+        float width = size.Width + 16 * scale, height = size.Height + 10 * scale;
+        if (width > _monitor.Width || height > _monitor.Height) return default;
+
+        // If the bar is on the same side, leave room for its hover tooltip too.
+        var bar = Options.IsEmpty ? Main : RectangleF.Union(Main, Options);
+        float x = Math.Clamp(r.Left, _monitor.Left, _monitor.Right - width);
+        float above = Math.Min(r.Top - 9 * scale, bar.Top - 42 * _unit) - height;
+        float below = Math.Max(r.Bottom + 9 * scale, bar.Bottom + 42 * _unit);
+        if (above >= _monitor.Top) return (text, new(x, above, width, height));
+        if (below + height <= _monitor.Bottom) return (text, new(x, below, width, height));
+
+        // A full-screen selection has no outside margin. Use the edge furthest from the bar.
+        x = _monitor.Left + (_monitor.Width - width) / 2;
+        float y = bar.Top - _monitor.Top > _monitor.Bottom - bar.Bottom
+            ? _monitor.Top + 12 * scale : _monitor.Bottom - 12 * scale - height;
+        var box = new RectangleF(x, y, width, height);
+        return ((RectangleF)_monitor).Contains(box) && !bar.IntersectsWith(box) ? (text, box) : default;
+    }
 
     internal static bool CanScroll(Rectangle r) => ScrollStitcher.Supports(r.Size);
 

@@ -56,7 +56,7 @@
                     BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" BorderThickness="1" Padding="2" CornerRadius="8">
                 <StackPanel Orientation="Horizontal" Spacing="1">
                     <ToggleButton x:Name="RegionButton" Style="{StaticResource Tab}" Click="Mode_Click" IsChecked="True"
-                                  AutomationProperties.Name="区域" ToolTipService.ToolTip="单击吸附窗口，拖动自由框选，双击复制">
+                                  AutomationProperties.Name="区域" ToolTipService.ToolTip="单击选窗口，拖动框选。双击复制，中键或空格贴图">
                         <StackPanel Orientation="Horizontal" Spacing="7">
                             <Image x:Name="RegionIcon" Width="18" Height="18"/>
                             <TextBlock Text="区域"/>
@@ -151,7 +151,7 @@
                     </Grid.Background>
                     <StackPanel x:Name="Intro" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="13">
                         <controls:CaptureArt x:Name="Hero" Height="161"/>
-                        <TextBlock x:Name="Headline" Text="框选区域，直接标注或贴图" HorizontalAlignment="Center" FontSize="21" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="Headline" Text="框选后双击复制，按空格贴图" HorizontalAlignment="Center" FontSize="21" FontWeight="SemiBold"/>
                         <StackPanel x:Name="KeyHint" Orientation="Horizontal" Spacing="7" HorizontalAlignment="Center"/>
                     </StackPanel>
                 </Grid>

@@ -138,7 +138,7 @@ public sealed partial class MainWindow : Window
         {
             CaptureMode.Window => "选择要截取的窗口",
             CaptureMode.FullScreen => "截取所有显示器的画面",
-            _ => "框选区域，直接标注或贴图"
+            _ => "框选后双击复制，按空格贴图"
         };
         RefreshShortcuts();
     }

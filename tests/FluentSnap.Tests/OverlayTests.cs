@@ -79,9 +79,20 @@ internal static class OverlayTests
             Check(!bar.Main.IntersectsWith(bar.Options), "Panels overlap");
             foreach (var item in bar.Buttons)
                 Check(bar.Hit(Center(item.Bounds)) == item, $"Wrong hit target for {item.Key}");
+            var tip = bar.Buttons.Single(b => b.Key == "Pin").Hint;
+            Check(tip.Contains("中键") && tip.Contains("空格") && tip.Contains("Ctrl+P"), "Pin shortcuts missing");
             session.ColorIndex = 6;
             using var sample = new Bitmap(960, 640);
-            using (var g = Graphics.FromImage(sample)) bar.Draw(g, session, null, false);
+            using (var g = Graphics.FromImage(sample))
+            {
+                using var font = new Font("Microsoft YaHei UI", 12 * scale, GraphicsUnit.Pixel);
+                var (text, box) = bar.SelectionHint(g, font, session, false);
+                Check(!box.IsEmpty && ((RectangleF)monitor).Contains(box) && !bar.Main.IntersectsWith(box) &&
+                      !bar.Options.IntersectsWith(box), "Selection hint clipped or covered the toolbar");
+                Check(text.Contains("双击复制") && text.Contains("中键 / 空格贴图"), "Selection hint lost shortcuts");
+                Check(!bar.SelectionHint(g, font, session, true).Text.Contains("空格"), "Misleading text entry hint");
+                bar.Draw(g, session, null, false);
+            }
             var swatch = Center(bar.Buttons.Single(b => b.Key == "Color" && b.Index == 0).Bounds);
             Check(sample.GetPixel(swatch.X, swatch.Y).ToArgb() == MarkStyle.Colors[0].ToArgb(), "Swatch off center");
         }

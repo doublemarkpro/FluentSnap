@@ -26,7 +26,10 @@ public sealed partial class MainWindow
         {
             string install = UpdateProcess.Root;
             string edition = ReleaseClient.Edition(install);
-            string label = edition == ReleaseClient.Lite ? "轻量版" : UpdateProcess.IsInstalled() ? "安装版" : "便携版";
+            bool installed = UpdateProcess.IsInstalled();
+            string label = edition == ReleaseClient.Lite
+                ? (installed ? "轻量安装版" : "轻量版")
+                : (installed ? "离线安装版" : "便携版");
             Version current = ReleaseClient.Current;
             using var http = ReleaseClient.CreateClient();
             var client = new ReleaseClient(http);

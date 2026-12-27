@@ -1,25 +1,29 @@
-# FluentSnap 0.6.0
+# FluentSnap 0.7.0
 
 FluentSnap 是一款基于 WinUI 3 的轻量 Windows x64 截图工具，支持选区标注、桌面贴图、滚动长截图和离线文字识别。
 
-按 **Ctrl + Alt + A** 框选或单击窗口，在选区旁画箭头、加文字。**双击选区复制**，回到聊天窗口按 **Ctrl + V** 粘贴。想把图片留在桌面上对照时，按 **Ctrl + P**。
+按 **Ctrl + Alt + A** 框选或单击窗口，在选区旁画箭头、加文字。**双击选区复制**，回到聊天窗口按 **Ctrl + V** 粘贴。想把图片留在桌面上对照，**按空格**或**在选区内单击鼠标中键**，原来的剪贴板内容会保留。
 
 ![在示例文章上框选段落，选区下方显示标注、提取文字、长截图和贴图工具](docs/images/ocr-scroll-toolbar.png)
 
 ## 下载与运行
 
-**[下载安装程序 FluentSnap-Setup-x64.exe](https://github.com/doublemarkpro/FluentSnap/releases/latest/download/FluentSnap-Setup-x64.exe)**
+**[下载轻量安装包](https://github.com/doublemarkpro/FluentSnap/releases/latest/download/FluentSnap-Setup-x64.exe)**　·　**[下载离线安装包](https://github.com/doublemarkpro/FluentSnap/releases/latest/download/FluentSnap-Setup-Offline-x64.exe)**
 
-推荐新用户选择安装版。安装向导自带运行时，默认安装到当前用户的 `%LOCALAPPDATA%\Programs\FluentSnap`，提供开始菜单入口，可以在 Windows「已安装的应用」中卸载。安装时可选择创建桌面快捷方式和开机自启动。两项默认关闭。
+轻量安装包会检查本机运行时。缺少依赖或无法检测时，可在向导中打开离线包下载链接。两种安装包功能相同，默认安装到当前用户的 `%LOCALAPPDATA%\Programs\FluentSnap`，提供开始菜单入口，可以在 Windows「已安装的应用」中卸载。桌面快捷方式和开机自启动默认关闭。
 
 | [最新版本](https://github.com/doublemarkpro/FluentSnap/releases/latest) | 下载大小 | 适用环境 |
 | --- | --- | --- |
-| [轻量版 ZIP](https://github.com/doublemarkpro/FluentSnap/releases/latest/download/FluentSnap-lite-x64.zip) | 约 10 MiB | 已安装 x64 .NET 10 桌面运行时和兼容的 Windows App Runtime 2.x |
+| [轻量版 Setup](https://github.com/doublemarkpro/FluentSnap/releases/latest/download/FluentSnap-Setup-x64.exe) | 约 8 MiB | 复用 x64 .NET 10 桌面运行时与 Windows App Runtime 2.x（至少 2.7） |
+| [离线版 Setup](https://github.com/doublemarkpro/FluentSnap/releases/latest/download/FluentSnap-Setup-Offline-x64.exe) | 自带运行时 | 新电脑、离线安装、手动覆盖 v0.6.0 安装版 |
+| [轻量版 ZIP](https://github.com/doublemarkpro/FluentSnap/releases/latest/download/FluentSnap-lite-x64.zip) | 约 10 MiB | 同轻量版 Setup，解压使用 |
 | [便携版 ZIP](https://github.com/doublemarkpro/FluentSnap/releases/latest/download/FluentSnap-win-x64.zip) | 约 82 MiB | 自带运行时，适合新电脑或不确定运行时版本的用户 |
 
 ZIP 版本请完整解压到可写目录，双击 `FluentSnap.exe`。不同版本共用快捷键设置，切换版本前请先退出正在运行的 FluentSnap。
 
-从 0.5.0 起可以在应用内直接更新。想把 ZIP 版换成安装版，或从 0.4.0 及更早版本升级时，先保存需要保留的图片，从托盘右键菜单选择「退出 FluentSnap」，再运行 Setup。安装到独立目录后，在想保留的那份程序里开启自启动。
+从 0.5.0 起，推荐在「…」→「检查更新」直接升级。v0.6.0 安装版自带运行时，手动覆盖升级请用离线包。要改装轻量版，请确认本机具备上述运行时，先卸载原安装版，再安装轻量版，按需重新勾选开机自启动。
+
+想把 ZIP 版换成安装版，或从 0.4.0 及更早版本升级时，先保存需要保留的图片，从托盘右键菜单选择「退出 FluentSnap」，再运行 Setup。安装到独立目录后，在想保留的那份程序里开启自启动。
 
 ## 全局快捷键
 
@@ -39,7 +43,8 @@ ZIP 版本请完整解压到可写目录，双击 `FluentSnap.exe`。不同版�
 - **选择范围**　区域模式下单击吸附的窗口，或拖动自由框选。开始拖动前按 Tab 切换窗口吸附，按 M 开关像素放大镜。全屏模式会截取整个虚拟桌面。
 - **逐像素调整**　方向键移动选区，Ctrl + 方向键调整左边或上边，Shift + 方向键调整右边或下边。
 - **标注**　选区旁提供矩形、椭圆、箭头、画笔、马赛克、纯色遮盖和文字。按 Enter 确认文字，Ctrl + Z 撤销，Ctrl + Y 重做。
-- **完成**　双击选区、按 Enter 或 Ctrl + C 复制。Ctrl + S 保存 PNG，Ctrl + P 贴图，Esc 或右键取消截图。也可将选区送入编辑器继续修改。
+- **复制**　双击选区、按 Enter 或 Ctrl + C。Ctrl + S 保存 PNG，Esc 或右键取消截图。也可将选区送入编辑器继续修改。
+- **贴图**　框选后直接按空格，或在选区内单击中键（按下滚轮）。输入文字时空格照常输入，按 Enter 确认后再贴图。选区与编辑器都支持 Ctrl + P。
 
 窗口截图会包含遮挡窗口的内容，受保护区域可能显示为黑色。处理敏感信息时，先关闭「截图进入编辑器时自动复制」，用纯色遮盖后再检查和复制。应用不会清除系统剪贴板历史。
 
@@ -67,7 +72,7 @@ ZIP 版本请完整解压到可写目录，双击 `FluentSnap.exe`。不同版�
 
 - 从 0.5.0 起，在主窗口「…」或托盘右键菜单点「检查更新…」手动查询 [GitHub Releases](https://github.com/doublemarkpro/FluentSnap/releases)。更新或退出会关闭贴图，请先保存需要保留的图片。
 - 应用验证更新清单签名，并校验下载包和待安装文件的 SHA-256。优先使用匹配当前版本的增量包，不适用时回退到完整包。文件替换失败时会尝试回滚，若恢复不完整，请保留提示中的备份目录。
-- 安装版与便携版共用自带运行时的更新包，升级时无需重复安装。手动下载请选 Setup 或完整 ZIP。带 `-from-` 的文件供更新器使用。可用 `Get-FileHash .\FluentSnap-Setup-x64.exe -Algorithm SHA256` 对照 [SHA256SUMS.txt](https://github.com/doublemarkpro/FluentSnap/releases/latest/download/SHA256SUMS.txt)。
+- 轻量安装版沿用轻量版更新包，离线安装版沿用便携版更新包。手动下载请选 Setup 或完整 ZIP。带 `-from-` 的文件供更新器使用。可用 `Get-FileHash .\FluentSnap-Setup-x64.exe -Algorithm SHA256` 对照 [SHA256SUMS.txt](https://github.com/doublemarkpro/FluentSnap/releases/latest/download/SHA256SUMS.txt)。
 
 ## 开发与测试
 
@@ -84,7 +89,7 @@ dotnet run --project src/FluentSnap -c Release
 发布者使用 PowerShell 7 和 Inno Setup 6.7.4 运行 [tools/Publish.ps1](tools/Publish.ps1)，将 `FLUENTSNAP_KEY` 设为仓库外签名私钥的路径。私钥由发布者单独保管。以下命令在空目录中生成 Setup、两种完整包、更新清单、签名和校验文件。可用 `-IsccPath` 指定 ISCC.exe 或用 `-SkipSetup` 跳过安装包。构建安装包时会下载并核验 [Inno Setup 简体中文语言文件](https://github.com/jrsoftware/issrc/blob/is-6_7_4/Files/Languages/Unofficial/ChineseSimplified.isl)。要生成增量包，请额外传入可信上版的 `-PreviousDirectory` 和 `-PreviousVersion`。
 
 ```powershell
-pwsh -File tools/Publish.ps1 -Version 0.6.0 -OutputDirectory artifacts/release-0.6 -SigningKeyPath $env:FLUENTSNAP_KEY
+pwsh -File tools/Publish.ps1 -Version 0.7.0 -OutputDirectory artifacts/release-0.7 -SigningKeyPath $env:FLUENTSNAP_KEY
 ```
 
 ## 开源参考与致谢
