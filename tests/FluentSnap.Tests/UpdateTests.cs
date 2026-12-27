@@ -64,6 +64,53 @@ internal static class UpdateTests
         }
         catch (OperationCanceledException) { }
         Console.WriteLine("PASS ReleaseDiscoveryCancellationAndDowngradeGuard");
+
+        await CheckProgressAsync(latest);
+        Console.WriteLine("PASS DownloadProgressAndFallback");
+    }
+
+    // Report synchronously so all observations are complete when PrepareAsync returns.
+    private sealed class ProgressLog : List<DownloadProgress>, IProgress<DownloadProgress>
+    {
+        public void Report(DownloadProgress value) => Add(value);
+    }
+
+    private static async Task CheckProgressAsync(SignedRelease release)
+    {
+        var current = new Version(1, 9, 0);
+        var patch = release.Increment(current)!;
+        var full = release.Package.Full;
+        ProgressLog log = [];
+        using var http = new HttpClient(new Handler(path =>
+        {
+            bool incremental = path.EndsWith(patch.Name, StringComparison.Ordinal);
+            var asset = incremental ? patch : full;
+            Check(log[^1] == new DownloadProgress(UpdatePhase.Download, incremental, 0, asset.Size),
+                "Package type and size must be reported before the first byte");
+            // Equal-length invalid data reaches verification and triggers fallback.
+            return new byte[asset.Size];
+        }));
+        var root = Directory.CreateTempSubdirectory("FluentSnap.Progress.");
+        try
+        {
+            var work = root.CreateSubdirectory("work");
+            await new ReleaseClient(http).PrepareAsync(release, current, root.FullName, work.FullName, log, default);
+            throw new InvalidOperationException("Accepted invalid download");
+        }
+        catch (InvalidDataException) { }
+        finally { root.Delete(true); }
+
+        Check(log.SequenceEqual([
+            new(UpdatePhase.Download, true, 0, patch.Size),
+            new(UpdatePhase.Download, true, patch.Size, patch.Size),
+            new(UpdatePhase.Verify, true, patch.Size, patch.Size),
+            new(UpdatePhase.Download, false, 0, full.Size),
+            new(UpdatePhase.Download, false, full.Size, full.Size),
+            new(UpdatePhase.Verify, false, full.Size, full.Size)
+        ]), "Missing or stale progress after delta fallback");
+        Check(default(DownloadProgress).Percent == 0 &&
+            new DownloadProgress(UpdatePhase.Download, true, 1, 4).Percent == 25 &&
+            log[^1].Percent == 100, "Invalid progress percentage");
     }
 
     // Exercise real signed archives against isolated copies of a previous

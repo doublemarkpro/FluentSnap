@@ -15,7 +15,12 @@ internal sealed record SignedRelease(Version Version, ReleasePackage Package, by
             ? new(d.Name, d.Size, d.Sha256) : null;
 }
 
-internal readonly record struct DownloadProgress(string Message, double Percent);
+internal enum UpdatePhase { Download, Verify }
+
+internal readonly record struct DownloadProgress(UpdatePhase Phase, bool Incremental, long Received, long Total)
+{
+    public double Percent => Total > 0 ? Math.Clamp(Received * 100d / Total, 0, 100) : 0;
+}
 
 internal sealed class ReleaseClient(HttpClient http, string key = ReleaseKey.SubjectPublicKey)
 {
@@ -99,7 +104,7 @@ internal sealed class ReleaseClient(HttpClient http, string key = ReleaseKey.Sub
             catch (Exception e) when (!token.IsCancellationRequested &&
                 e is IOException or InvalidDataException or HttpRequestException or OperationCanceledException)
             {
-                progress.Report(new("增量包不适用，正在获取完整包…", 0));
+                // The full download below reports its own total and starts at zero.
             }
         }
         token.ThrowIfCancellationRequested();
@@ -109,18 +114,17 @@ internal sealed class ReleaseClient(HttpClient http, string key = ReleaseKey.Sub
         async Task DownloadAsync(FileEntry asset, bool incremental)
         {
             string archive = Path.Combine(work, asset.Name);
-            string label = incremental ? "增量包" : delta != null ? "回退到完整包" : "完整包";
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
             deadline.CancelAfter(TimeSpan.FromMinutes(10));
             await using (var output = new FileStream(archive, FileMode.CreateNew, FileAccess.Write,
                 FileShare.None, 65536, FileOptions.Asynchronous))
             {
-                await FetchAsync($"{Releases}/download/v{release.Version}/{asset.Name}", output, asset.Size, n =>
-                    progress.Report(new($"正在下载{label}   {n / 1048576d:0.00} / {asset.Size / 1048576d:0.00} MiB", n * 100d / asset.Size)),
-                    deadline.Token);
+                progress.Report(new(UpdatePhase.Download, incremental, 0, asset.Size));
+                await FetchAsync($"{Releases}/download/v{release.Version}/{asset.Name}", output, asset.Size,
+                    n => progress.Report(new(UpdatePhase.Download, incremental, n, asset.Size)), deadline.Token);
                 if (output.Length != asset.Size) throw new InvalidDataException("下载文件不完整。");
             }
-            progress.Report(new("正在校验文件并准备安装…", 100));
+            progress.Report(new(UpdatePhase.Verify, incremental, asset.Size, asset.Size));
             string stage = Path.Combine(work, incremental ? "delta" : "full");
             await Task.Run(() => PackageInstaller.Prepare(release.Package, incremental, archive, install, stage, token), token);
         }
@@ -133,7 +137,7 @@ internal sealed class ReleaseClient(HttpClient http, string key = ReleaseKey.Sub
         if (response.Content.Headers.ContentLength > limit) throw new InvalidDataException("更新文件超出预期大小。");
         await using var input = await response.Content.ReadAsStreamAsync(token);
         var buffer = new byte[65536];
-        long total = 0, last = -1;
+        long total = 0, last = 0;
         while (true)
         {
             int n = await input.ReadAsync(buffer, token);

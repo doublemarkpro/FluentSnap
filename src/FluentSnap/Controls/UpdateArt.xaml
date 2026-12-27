@@ -1,0 +1,125 @@
+<UserControl
+    x:Class="FluentSnap.Controls.UpdateArt"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
+    <Viewbox Stretch="Uniform">
+        <Canvas Width="180" Height="126">
+            <!-- The pale back card picks up the color of the banner. -->
+            <Canvas>
+                <Canvas.RenderTransform>
+                    <RotateTransform Angle="7" CenterX="86" CenterY="53"/>
+                </Canvas.RenderTransform>
+                <Rectangle Canvas.Left="32" Canvas.Top="15" Width="109" Height="74" RadiusX="11" RadiusY="11"
+                           Stroke="#DEFFFFFF" StrokeThickness="1.2">
+                    <Rectangle.Fill>
+                        <LinearGradientBrush StartPoint=".15,0" EndPoint=".45,.63">
+                            <GradientStop Color="#F8FFFFFF"/>
+                            <GradientStop Offset=".54" Color="#B9DBFF"/>
+                            <GradientStop Offset="1" Color="#668BEB"/>
+                        </LinearGradientBrush>
+                    </Rectangle.Fill>
+                </Rectangle>
+                <Rectangle Canvas.Left="37" Canvas.Top="20" Width="99" Height="64" RadiusX="7" RadiusY="7" Fill="#6E77ADFF"/>
+            </Canvas>
+
+            <Canvas>
+                <Canvas.RenderTransform>
+                    <RotateTransform Angle="-9" CenterX="80" CenterY="63"/>
+                </Canvas.RenderTransform>
+                <Rectangle Canvas.Left="24" Canvas.Top="32" Width="114" Height="77" RadiusX="14" RadiusY="14" Fill="#102456BC"/>
+                <Rectangle Canvas.Left="25" Canvas.Top="30" Width="112" Height="76" RadiusX="12" RadiusY="12" Fill="#2B1C49B7"/>
+                <Rectangle Canvas.Left="25" Canvas.Top="27" Width="111" Height="76" RadiusX="12" RadiusY="12" Fill="#2655D6"/>
+                <Rectangle Canvas.Left="25" Canvas.Top="25" Width="111" Height="76" RadiusX="12" RadiusY="12">
+                    <Rectangle.Fill>
+                        <LinearGradientBrush StartPoint=".65,0" EndPoint=".54,.73">
+                            <GradientStop Color="#087BFA"/>
+                            <GradientStop Offset=".43" Color="#37CEFF"/>
+                            <GradientStop Offset="1" Color="#B8FFFF"/>
+                        </LinearGradientBrush>
+                    </Rectangle.Fill>
+                </Rectangle>
+                <Ellipse Canvas.Left="44" Canvas.Top="40" Width="17" Height="17">
+                    <Ellipse.Fill>
+                        <LinearGradientBrush StartPoint=".3,0" EndPoint=".6,1">
+                            <GradientStop Color="#FFFFF7"/>
+                            <GradientStop Offset="1" Color="#FFD36A"/>
+                        </LinearGradientBrush>
+                    </Ellipse.Fill>
+                </Ellipse>
+                <Path Data="M25,77 L47,63 Q52,60 58,64 L69,72 L94,50 Q101,44 108,50 L136,73 V89 Q136,101 124,101 H37 Q25,101 25,89 Z">
+                    <Path.Fill>
+                        <LinearGradientBrush StartPoint=".47,.12" EndPoint=".72,.77">
+                            <GradientStop Color="#44F6E8"/>
+                            <GradientStop Offset=".46" Color="#00BCCE"/>
+                            <GradientStop Offset="1" Color="#087BDA"/>
+                        </LinearGradientBrush>
+                    </Path.Fill>
+                </Path>
+                <Path Data="M25,83 C49,83 57,66 76,66 C96,66 107,94 136,74 V89 Q136,101 124,101 H37 Q25,101 25,89 Z">
+                    <Path.Fill>
+                        <LinearGradientBrush StartPoint=".34,0" EndPoint=".67,.93">
+                            <GradientStop Color="#18D2FF"/>
+                            <GradientStop Offset=".52" Color="#078BFA"/>
+                            <GradientStop Offset="1" Color="#214AE6"/>
+                        </LinearGradientBrush>
+                    </Path.Fill>
+                </Path>
+                <Path Data="M28,97 C63,70 88,109 136,63 V89 Q136,101 124,101 H37 Q31,101 28,97 Z">
+                    <Path.Fill>
+                        <LinearGradientBrush StartPoint=".05,.85" EndPoint=".91,.6">
+                            <GradientStop Color="#199BFF"/>
+                            <GradientStop Offset="1" Color="#3834CE"/>
+                        </LinearGradientBrush>
+                    </Path.Fill>
+                </Path>
+                <Path Data="M25,37 Q25,25 37,25 H124 Q132,25 135,33 Q63,39 25,80 Z">
+                    <Path.Fill>
+                        <LinearGradientBrush StartPoint="0,.15" EndPoint=".72,.62">
+                            <GradientStop Color="#B371FCFF"/>
+                            <GradientStop Offset="1" Color="#00D0FAFF"/>
+                        </LinearGradientBrush>
+                    </Path.Fill>
+                </Path>
+                <Rectangle Canvas.Left="25" Canvas.Top="25" Width="111" Height="76" RadiusX="12" RadiusY="12" StrokeThickness="1.1">
+                    <Rectangle.Stroke>
+                        <LinearGradientBrush StartPoint=".2,0" EndPoint=".52,1">
+                            <GradientStop Color="#EBFFFF"/>
+                            <GradientStop Offset="1" Color="#545380FF"/>
+                        </LinearGradientBrush>
+                    </Rectangle.Stroke>
+                </Rectangle>
+                <Path Data="M36,47 V40 Q36,36 40,36 H47 M114,36 H121 Q125,36 125,40 V47 M36,79 V86 Q36,90 40,90 H47"
+                      Stroke="White" StrokeThickness="3.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+            </Canvas>
+
+            <!-- Keep the update arrow upright independently of the tilted capture. -->
+            <Ellipse Canvas.Left="103" Canvas.Top="66" Width="58" Height="58" Fill="#1613319B"/>
+            <Ellipse Canvas.Left="105" Canvas.Top="65" Width="54" Height="55" Fill="#3712329F"/>
+            <Ellipse Canvas.Left="106" Canvas.Top="63" Width="52" Height="54" Fill="#80ACFF"/>
+            <Ellipse Canvas.Left="106" Canvas.Top="63" Width="52" Height="52" StrokeThickness="3.6">
+                <Ellipse.Stroke>
+                    <LinearGradientBrush StartPoint=".28,.04" EndPoint=".61,1">
+                        <GradientStop Color="#FFFFFF"/>
+                        <GradientStop Offset="1" Color="#CAEAFF"/>
+                    </LinearGradientBrush>
+                </Ellipse.Stroke>
+                <Ellipse.Fill>
+                    <LinearGradientBrush StartPoint=".26,.04" EndPoint=".7,1">
+                        <GradientStop Color="#29C4FF"/>
+                        <GradientStop Offset=".49" Color="#0874FA"/>
+                        <GradientStop Offset="1" Color="#263AD1"/>
+                    </LinearGradientBrush>
+                </Ellipse.Fill>
+            </Ellipse>
+            <Path Data="M111,88 A21,21 0 0 1 149,77 Q126,78 111,98 Q110,94 111,88 Z" Fill="#19FFFFFF"/>
+            <Path Data="M121,88 L132,77 L143,88 M132,78 V101" Stroke="White" StrokeThickness="4.8"
+                  StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+
+            <Path Data="M12,49 Q13,57 20,58 Q13,59 12,67 Q11,59 4,58 Q11,57 12,49 Z" Fill="#69BBFF"/>
+            <Path Data="M160,19 Q161,30 171,31 Q161,32 160,43 Q159,32 149,31 Q159,30 160,19 Z" Fill="White"/>
+            <Ellipse Canvas.Left="21" Canvas.Top="17" Width="4.4" Height="4.4" Fill="#B3FFFFFF"/>
+            <Ellipse Canvas.Left="165" Canvas.Top="57" Width="4.5" Height="4.5" Fill="#CB81A4FF"/>
+        </Canvas>
+    </Viewbox>
+</UserControl>
