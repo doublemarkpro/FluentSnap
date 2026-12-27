@@ -1,0 +1,107 @@
+; Build through Publish.ps1 so the runtime and signed update payload match.
+#define AppName "FluentSnap"
+#define AppExe "FluentSnap.exe"
+#define Site "https://github.com/doublemarkpro/FluentSnap"
+
+[Setup]
+AppId=FluentSnap
+AppName={#AppName}
+AppVersion={#AppVersion}
+AppPublisher=doublemarkpro
+AppPublisherURL={#Site}
+AppSupportURL={#Site}/issues
+AppUpdatesURL={#Site}/releases/latest
+VersionInfoVersion={#AppVersion}.0
+VersionInfoProductVersion={#AppVersion}
+VersionInfoCompany=doublemarkpro
+VersionInfoDescription=FluentSnap 安装程序
+OutputBaseFilename=FluentSnap-Setup-x64
+DefaultDirName={localappdata}\Programs\FluentSnap
+DefaultGroupName=FluentSnap
+DisableProgramGroupPage=yes
+UninstallDisplayIcon={app}\{#AppExe}
+UninstallDisplayName=FluentSnap
+SetupIconFile={#SourceDir}\Assets\FluentSnap.ico
+PrivilegesRequired=lowest
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+MinVersion=10.0.19041
+AppMutex=Local\FluentSnap.4ADFF253.Running
+SetupMutex=Local\FluentSnap.4ADFF253.Setup
+CloseApplications=no
+RestartApplications=no
+UsePreviousTasks=no
+WizardStyle=modern
+Compression=lzma2/normal
+SolidCompression=yes
+ChangesAssociations=no
+
+[Languages]
+Name: "zhCN"; MessagesFile: "{#ChineseMessages}"
+
+[Messages]
+SetupAppRunningError=%1 正在运行。%n%n请先保存需要保留的截图和贴图，然后右键单击托盘图标，选择「退出 FluentSnap」。退出后点击「确定」继续安装。
+UninstallAppRunningError=%1 正在运行。%n%n请先保存需要保留的截图和贴图，然后右键单击托盘图标，选择「退出 FluentSnap」。退出后点击「确定」继续卸载。
+
+[Tasks]
+Name: "desktopicon"; Description: "创建桌面快捷方式"; Flags: unchecked
+Name: "startup"; Description: "开机自启动（登录后静默收至托盘）"; Flags: unchecked; Check: not AlreadyStartsHere
+
+[Files]
+Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[Icons]
+Name: "{userprograms}\FluentSnap"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"
+Name: "{userdesktop}\FluentSnap"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Tasks: desktopicon
+
+[Registry]
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "FluentSnap"; ValueData: """{app}\{#AppExe}"" --startup"; Tasks: startup
+
+[Run]
+Filename: "{app}\{#AppExe}"; Description: "启动 FluentSnap"; Flags: nowait postinstall skipifsilent
+
+[Code]
+const
+  StartupKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
+
+function OpenEvent(Access: Cardinal; Inherit: Boolean; Name: string): THandle;
+  external 'OpenEventW@kernel32.dll stdcall';
+function CloseHandle(Handle: THandle): Boolean;
+  external 'CloseHandle@kernel32.dll stdcall';
+
+function AlreadyStartsHere: Boolean;
+var
+  Command: string;
+begin
+  Result := RegQueryStringValue(HKCU, StartupKey, 'FluentSnap', Command) and
+    (CompareText(Command, ExpandConstant('"{app}\{#AppExe}" --startup')) = 0);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): string;
+var
+  OldInstance: THandle;
+  OldVersion, NewVersion: Int64;
+  Exe: string;
+begin
+  Result := '';
+  { Versions through 0.5.0 only had an activation event. Don't wake or terminate them. }
+  OldInstance := OpenEvent($100000, False, 'Local\FluentSnap.4ADFF253.Activate');
+  if OldInstance <> 0 then begin
+    CloseHandle(OldInstance);
+    Result := '请先保存截图和贴图，再右键单击托盘中的 FluentSnap 图标，选择「退出 FluentSnap」后继续安装。';
+    Exit;
+  end;
+  Exe := ExpandConstant('{app}\{#AppExe}');
+  if GetPackedVersion(Exe, OldVersion) and StrToVersion('{#AppVersion}', NewVersion) and
+    (ComparePackedVersion(OldVersion, NewVersion) > 0) then
+    Result := '此目录已安装更高版本的 FluentSnap，请使用最新的安装包。'
+  else if WizardIsTaskSelected('startup') and (Length(Exe) + Length('"" --startup') > 260) then
+    Result := '自启动命令超过 Windows 的长度限制，请使用较短的安装目录。';
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  { Another portable copy may have taken over this preference since installation. }
+  if (CurUninstallStep = usPostUninstall) and AlreadyStartsHere then
+    RegDeleteValue(HKCU, StartupKey, 'FluentSnap');
+end;

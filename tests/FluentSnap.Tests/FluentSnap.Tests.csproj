@@ -13,6 +13,7 @@
     <Compile Include="../../src/FluentSnap/Shortcuts/HotkeyBindings.cs" Link="HotkeyBindings.cs" />
     <Compile Include="../../src/FluentSnap/ImageTransfer.cs" Link="ImageTransfer.cs" />
     <Compile Include="../../src/FluentSnap/WindowLifetime.cs" Link="WindowLifetime.cs" />
+    <Compile Include="../../src/FluentSnap/StartupRegistration.cs" Link="StartupRegistration.cs" />
     <Compile Include="../../src/FluentSnap/Updates/*.cs" Link="Updates/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

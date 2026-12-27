@@ -28,6 +28,7 @@ Run(WindowHitTestRespectsZOrder);
 Run(OverlayDoesNotChangeCapture);
 HotkeyTests.Run();
 WindowLifetimeTests.Run();
+StartupRegistrationTests.Run();
 PinTests.Run();
 PinInteractionTests.Run();
 OverlayTests.Run();

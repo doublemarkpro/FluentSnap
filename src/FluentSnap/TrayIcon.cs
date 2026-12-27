@@ -1,11 +1,12 @@
 using System.Runtime.InteropServices;
 using System.Drawing;
+using Microsoft.UI.Dispatching;
 
 namespace FluentSnap;
 
 internal enum TrayCommand { Show = 1, Capture, PinClipboard, TogglePins, Shortcuts, CheckUpdates, Quit, Unavailable }
 
-// Attach to the existing WinUI message pump. No polling, second window or background service.
+// The WinUI HWND receives both tray callbacks and Explorer's TaskbarCreated broadcast.
 internal sealed class TrayIcon : IDisposable
 {
     private const uint Callback = 0x8000 + 37;
@@ -17,7 +18,12 @@ internal sealed class TrayIcon : IDisposable
     private readonly bool _attached;
     private readonly uint _taskbarCreated = RegisterWindowMessage("TaskbarCreated");
     private NotifyIconData _data;
+    private static readonly int[] RetrySeconds = [1, 2, 4, 8, 15];
+    private DispatcherQueueTimer? _retry;
+    private int _retryIndex;
+    private bool _disposed;
     internal bool Ready { get; private set; }
+    internal bool Retrying => _retry != null;
 
     public TrayIcon(nint hwnd, string path, Action<TrayCommand> command)
     {
@@ -38,21 +44,58 @@ internal sealed class TrayIcon : IDisposable
     // still exists before hiding, and recreate it if the shell lost it.
     internal bool EnsureReady()
     {
+        if (_disposed) return false;
         const uint add = 0, modify = 1;
         Ready = _attached && (Shell_NotifyIcon(modify, ref _data) || Shell_NotifyIcon(add, ref _data));
+        if (Ready) StopRetry();
+        else if (_retry == null)
+        {
+            // Explorer may still be starting, including immediately after TaskbarCreated.
+            _retryIndex = 0;
+            _retry = DispatcherQueue.GetForCurrentThread().CreateTimer();
+            _retry.IsRepeating = false;
+            _retry.Tick += Retry;
+            ScheduleRetry();
+        }
         return Ready;
+    }
+
+    private void ScheduleRetry()
+    {
+        _retry!.Interval = TimeSpan.FromSeconds(RetrySeconds[_retryIndex]);
+        _retry.Start();
+    }
+
+    private void Retry(DispatcherQueueTimer timer, object args)
+    {
+        if (_retry != timer || EnsureReady()) return;
+        if (++_retryIndex < RetrySeconds.Length) ScheduleRetry();
+        else
+        {
+            StopRetry();
+            _command(TrayCommand.Unavailable);
+        }
+    }
+
+    private void StopRetry()
+    {
+        if (_retry == null) return;
+        _retry.Stop();
+        _retry.Tick -= Retry;
+        _retry = null;
     }
 
     public void SetHint(string shortcut)
     {
-        _data.Text = string.IsNullOrEmpty(shortcut) ? "FluentSnap" : $"FluentSnap  ·  区域截图 {shortcut}";
+        var text = string.IsNullOrEmpty(shortcut) ? "FluentSnap" : $"FluentSnap  ·  区域截图 {shortcut}";
+        if (text == _data.Text) return;
+        _data.Text = text;
         EnsureReady();
     }
 
     private nint WindowMessage(nint hwnd, uint msg, nuint wp, nint lp, nuint id, nuint data)
     {
-        if (msg == _taskbarCreated && msg != 0 && !EnsureReady())
-            _command(TrayCommand.Unavailable);
+        if (msg == _taskbarCreated && msg != 0) EnsureReady();
         if (msg != Callback) return DefSubclassProc(hwnd, msg, wp, lp);
         if (lp == 0x202) _command(TrayCommand.Show); // WM_LBUTTONUP
         if (lp == 0x205) Popup(); // WM_RBUTTONUP
@@ -84,6 +127,8 @@ internal sealed class TrayIcon : IDisposable
 
     public void Dispose()
     {
+        _disposed = true;
+        StopRetry();
         if (Ready) Shell_NotifyIcon(2, ref _data);
         if (_attached) RemoveWindowSubclass(_hwnd, _proc, SubclassId);
         _icon.Dispose();

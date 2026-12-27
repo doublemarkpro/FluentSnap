@@ -8,6 +8,7 @@ public partial class App : Application
     private MainWindow? _window;
     private EventWaitHandle? _activation;
     private RegisteredWaitHandle? _wait;
+    private Mutex? _running;
 
     public App() => InitializeComponent();
 
@@ -21,16 +22,19 @@ public partial class App : Application
             finally { Exit(); }
             return;
         }
-        // One hotkey owner per desktop session. Relaunching brings back the tray window.
+        bool silent = StartupRegistration.IsSilent(command);
+        // A late logon invocation must not disturb a window the user already opened or hid.
         _activation = new EventWaitHandle(false, EventResetMode.AutoReset,
             @"Local\FluentSnap.4ADFF253.Activate", out bool first);
         if (!first)
         {
-            _activation.Set();
+            if (!silent) _activation.Set();
             _activation.Dispose();
             Exit();
             return;
         }
+        // Setup checks for this named object even when the window has never been shown.
+        _running = new Mutex(false, @"Local\FluentSnap.4ADFF253.Running");
         _window = new MainWindow();
         _window.OnUpdateLaunch(command);
         var dispatcher = _window.DispatcherQueue;
@@ -40,7 +44,9 @@ public partial class App : Application
         {
             _wait.Unregister(null);
             _activation.Dispose();
+            _running.Dispose();
         };
-        _window.Activate();
+        if (silent) await _window.StartInTrayAsync();
+        else _window.Activate();
     }
 }

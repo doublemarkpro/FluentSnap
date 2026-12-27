@@ -15,11 +15,12 @@ public sealed partial class MainWindow : Window
     private readonly nint _hwnd;
     private readonly WindowHost _host;
     private readonly TrayIcon _tray;
+    private readonly TaskCompletionSource _firstLoad = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private WindowLifetime _lifetime;
     private Controls.Editor? _editor;
     private CaptureMode _mode;
     private int _delay;
-    private bool _busy, _closed, _modified, _exiting, _allowClose;
+    private bool _busy, _closed, _modified, _exiting, _allowClose, _restoreWhenIdle;
     private uint _copiedSequence;
     private CancellationTokenSource? _countdown;
 
@@ -29,7 +30,11 @@ public sealed partial class MainWindow : Window
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(DragBar);
         Root.ActualThemeChanged += (_, _) => UpdateCaption();
-        Root.Loaded += (_, _) => UpdateCaption();
+        Root.Loaded += (_, _) =>
+        {
+            UpdateCaption();
+            _firstLoad.TrySetResult();
+        };
         var icon = Path.Combine(AppContext.BaseDirectory, "Assets", "FluentSnap.ico");
         AppWindow.SetIcon(icon);
         _hwnd = WindowNative.GetWindowHandle(this);
@@ -50,11 +55,27 @@ public sealed partial class MainWindow : Window
         Closed += (_, _) =>
         {
             _closed = true;
+            _firstLoad.TrySetCanceled();
             _tray.Dispose();
             _host.Dispose();
             PinManager.CloseAll();
             _editor?.Clear();
         };
+    }
+
+    internal async Task StartInTrayAsync()
+    {
+        // The HWND already receives tray messages and WM_HOTKEY without Activate().
+        // Give temporary logon conflicts a few chances to clear, then leave the
+        // warning visible in the main window until the user resolves them.
+        if (!_host.HasUnavailable) return;
+        foreach (int seconds in new[] { 2, 5, 10 })
+        {
+            await Task.Delay(TimeSpan.FromSeconds(seconds));
+            if (_closed || _exiting || !_host.HasUnavailable) return;
+            _host.RetryUnavailable();
+            RefreshShortcuts();
+        }
     }
 
     private void UpdateCaption()
@@ -195,6 +216,11 @@ public sealed partial class MainWindow : Window
             if (!_closed && !_exiting)
             {
                 Root.IsHitTestVisible = true;
+                if (_restoreWhenIdle)
+                {
+                    _restoreWhenIdle = false;
+                    BringForward();
+                }
                 // A shell restart during a capture must not leave a hidden, unreachable app.
                 EnsureReachable();
             }
@@ -203,7 +229,10 @@ public sealed partial class MainWindow : Window
 
     internal void Restore()
     {
-        if (!_closed && !_busy && !_exiting) BringForward();
+        if (_closed || _exiting) return;
+        // A manual launch during a capture must not place our window in the screenshot.
+        if (_busy && !AppWindow.IsVisible) _restoreWhenIdle = true;
+        else BringForward();
     }
 
     private void BringForward()
@@ -212,6 +241,14 @@ public sealed partial class MainWindow : Window
         if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter)
             presenter.Restore();
         Activate();
+    }
+
+    private async Task BringForwardAsync()
+    {
+        BringForward();
+        // A cold tray launch has a native HWND but its XAML tree is not ready
+        // for dialogs or editor layout until the first Loaded event.
+        await _firstLoad.Task;
     }
 
     private void RequestClose(bool keepRunning)
@@ -226,15 +263,33 @@ public sealed partial class MainWindow : Window
 
     private void MinimizeToTaskbar()
     {
+        if (AppWindow.Presenter is OverlappedPresenter presenter) presenter.Minimize(false);
         if (!AppWindow.IsVisible) AppWindow.Show(false);
-        if (AppWindow.Presenter is OverlappedPresenter presenter) presenter.Minimize();
         Report("通知区域暂不可用，已保留窗口和全局快捷键");
     }
 
     private void EnsureReachable()
     {
-        if (WindowLifetime.NeedsTaskbarFallback(_tray.Ready, AppWindow.IsVisible, _busy))
+        if (!_tray.Retrying && WindowLifetime.NeedsTaskbarFallback(_tray.Ready, AppWindow.IsVisible, _busy))
             MinimizeToTaskbar();
+    }
+
+    private void MoreMenu_Opening(object sender, object args) =>
+        StartWithWindows.IsChecked = StartupRegistration.IsEnabled();
+
+    private void StartWithWindows_Click(object sender, RoutedEventArgs e)
+    {
+        bool enabled = StartWithWindows.IsChecked;
+        try
+        {
+            StartupRegistration.SetEnabled(enabled);
+            Report(enabled ? "登录 Windows 后将静默启动到托盘，不打开主窗口" : "已关闭开机自启动");
+        }
+        catch (InvalidOperationException ex)
+        {
+            StartWithWindows.IsChecked = StartupRegistration.IsEnabled();
+            Report(ex.Message);
+        }
     }
 
     private void CloseToTray_Click(object sender, RoutedEventArgs e)
@@ -253,7 +308,7 @@ public sealed partial class MainWindow : Window
     private async Task<bool> CanReplaceAsync(bool closing = false)
     {
         if (!WindowLifetime.NeedsExport(_modified, _copiedSequence, ImageTransfer.ClipboardSequence)) return true;
-        BringForward();
+        await BringForwardAsync();
         var prompt = new ContentDialog
         {
             XamlRoot = Root.XamlRoot,
@@ -326,6 +381,7 @@ public sealed partial class MainWindow : Window
                 catch
                 {
                     if (!await CanReplaceAsync()) return;
+                    await BringForwardAsync();
                     transferred = true;
                     Present(image);
                     Report("剪贴板暂不可用，可重新复制或另存为");
@@ -334,7 +390,7 @@ public sealed partial class MainWindow : Window
             }
             if (result.Action == CaptureAction.Save)
             {
-                BringForward();
+                await BringForwardAsync();
                 var file = await ImageTransfer.PickSaveFileAsync(_hwnd);
                 if (file != null)
                 {
@@ -346,6 +402,7 @@ public sealed partial class MainWindow : Window
             }
             if (AutoCopy.IsChecked) _copiedSequence = 0;
             if (!await CanReplaceAsync()) return;
+            await BringForwardAsync();
             transferred = true;
             Present(image, result.Marks);
             if (AutoCopy.IsChecked && result.Action == CaptureAction.Edit) await CopyAsync();
@@ -355,7 +412,6 @@ public sealed partial class MainWindow : Window
 
     private void Present(Bitmap image, Editing.Mark[]? marks = null)
     {
-        BringForward();
         if (_editor == null)
         {
             var editor = _editor = new Controls.Editor();
@@ -381,7 +437,7 @@ public sealed partial class MainWindow : Window
 
     private async Task<ContentDialogResult> ExtractAsync(Bitmap image, bool offerEditor)
     {
-        BringForward();
+        await BringForwardAsync();
         var dialog = new Controls.OcrDialog(image, offerEditor) { XamlRoot = Root.XamlRoot };
         var result = await dialog.ReadAsync();
         if (result == ContentDialogResult.Primary)
@@ -416,6 +472,7 @@ public sealed partial class MainWindow : Window
     private async Task OpenAsync()
     {
         if (!await CanReplaceAsync()) return;
+        await BringForwardAsync();
         var image = await ImageTransfer.OpenAsync(_hwnd);
         if (image != null) Present(image);
     }
@@ -434,6 +491,7 @@ public sealed partial class MainWindow : Window
     private async Task<bool> SaveAsync()
     {
         if (_editor is not { HasImage: true }) return false;
+        await BringForwardAsync();
         var file = await ImageTransfer.PickSaveFileAsync(_hwnd);
         if (file == null || _closed) return false;
         using var bitmap = _editor.Export();
@@ -495,7 +553,7 @@ public sealed partial class MainWindow : Window
         if (!await CanReplaceAsync(closing: true)) return false;
         int count = PinManager.Count;
         if (count == 0) return true;
-        BringForward();
+        await BringForwardAsync();
         var prompt = new ContentDialog
         {
             XamlRoot = Root.XamlRoot, Title = "退出 FluentSnap？",
@@ -537,7 +595,7 @@ public sealed partial class MainWindow : Window
     private void Hotkeys_Click(object sender, RoutedEventArgs e) => Run(ShowSettingsAsync);
     private async Task ShowSettingsAsync()
     {
-        BringForward();
+        await BringForwardAsync();
         await _host.ShowSettingsAsync(Root.XamlRoot);
         RefreshShortcuts();
     }

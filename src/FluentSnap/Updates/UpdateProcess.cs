@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Microsoft.Win32;
 
 namespace FluentSnap.Updates;
 
@@ -12,6 +13,37 @@ internal static class UpdateProcess
     private const string RollbackFlag = "--update-restored";
     private static string EventName(string id, string purpose) => @$"Local\FluentSnap.{id}.{purpose}";
     internal static string Root => Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
+    private const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\FluentSnap_is1";
+
+    // The installed edition shares the self-contained payload. A portable
+    // copy must never change the registration of a separate Setup install.
+    internal static bool IsInstalled()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(UninstallKey);
+            return key?.GetValue("InstallLocation") is string path &&
+                string.Equals(Path.TrimEndingDirectorySeparator(path), Root, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return false;
+        }
+    }
+
+    private static void RefreshInstalledVersion()
+    {
+        if (!IsInstalled()) return;
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(UninstallKey, writable: true);
+            key?.SetValue("DisplayVersion", ReleaseClient.Current.ToString(), RegistryValueKind.String);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            Debug.WriteLine(e);
+        }
+    }
 
     internal static string CreateWorkspace()
     {
@@ -91,6 +123,8 @@ internal static class UpdateProcess
         if (new Version(previous.FileMajorPart, previous.FileMinorPart, previous.FileBuildPart) >= release.Version) return;
 
         using var ready = EventWaitHandle.OpenExisting(EventName(id, "ready"));
+        // Keep Setup and Uninstall out while replacing the main process.
+        using var running = new Mutex(false, @"Local\FluentSnap.4ADFF253.Running");
         ready.Set();
         if (!owner.WaitForExit(120000)) return;
         try
@@ -120,6 +154,7 @@ internal static class UpdateProcess
         {
             if (!EventWaitHandle.TryOpenExisting(EventName(args[2], "healthy"), out var healthy)) return null;
             using (healthy) healthy.Set();
+            RefreshInstalledVersion();
         }
         bool incomplete = File.Exists(Path.Combine(work, "keep-backup"));
         if (!incomplete) _ = Task.Run(() =>

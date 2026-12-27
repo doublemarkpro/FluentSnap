@@ -1,8 +1,14 @@
 FluentSnap 快速上手　｜　Windows x64
 
-完整解压后双击 FluentSnap.exe，保留同目录下的文件和子目录。
-轻量版需要 x64 .NET 10 桌面运行时和兼容的 Windows App Runtime 2.x。
-如果缺少运行时，可改用自带运行时的便携版。切换版本前请先从托盘退出。
+安装与启动
+
+  安装版　双击 FluentSnap-Setup-x64.exe，按向导安装。默认仅为当前用户安装，已包含运行时。
+  便携版　完整解压 FluentSnap-win-x64.zip，双击文件夹内的 FluentSnap.exe。已包含运行时。
+  轻量版　完整解压 FluentSnap-lite-x64.zip 后运行。需要 x64 .NET 10 桌面运行时和兼容的 Windows App Runtime 2.x。
+
+  使用 ZIP 版时，请保留同目录下的文件和子目录。切换版本前请先从托盘退出。
+  「开机自启动」默认关闭。启用后，登录 Windows 时 FluentSnap 会静默启动并留在系统托盘。
+  此时可直接按快捷键截图，或单击托盘图标打开主窗口。
 
 截图发到聊天窗口
 

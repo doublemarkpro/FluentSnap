@@ -1,11 +1,12 @@
 #Requires -Version 7.0
 <#
 .SYNOPSIS
-生成轻量版和便携版、文件级差分包、签名更新清单。只生成本地文件，不上传。
+生成轻量版和便携版、安装程序、文件级差分包、签名更新清单和 SHA256SUMS.txt。只生成本地文件，不上传。
 .EXAMPLE
-pwsh -File tools/Publish.ps1 -Version 0.5.0 -OutputDirectory artifacts/release-0.5 -SigningKeyPath $env:FLUENTSNAP_KEY -PreviousDirectory artifacts -PreviousVersion 0.4.0
+pwsh -File tools/Publish.ps1 -Version 0.6.0 -OutputDirectory artifacts/release-0.6 -SigningKeyPath $env:FLUENTSNAP_KEY -PreviousDirectory artifacts/release-0.5 -PreviousVersion 0.5.0
 .DESCRIPTION
 密钥须为仓库外的 ECDSA P-256 PKCS#8 PEM，公钥须与 ReleaseKey.cs 一致。
+默认在常用安装目录查找 Inno Setup 6。可用 -IsccPath 指定 ISCC.exe，或用 -SkipSetup 跳过安装包。
 上版目录须来自可信的历史发行包。优先用已签名清单，其次用官方完整 ZIP。
 只有解压目录时，仅比较当前版本仍需的文件，不推断任何旧文件可以删除。
 #>
@@ -15,7 +16,9 @@ param(
     [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string] $OutputDirectory,
     [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string] $SigningKeyPath,
     [string] $PreviousDirectory,
-    [string] $PreviousVersion
+    [string] $PreviousVersion,
+    [string] $IsccPath,
+    [switch] $SkipSetup
 )
 
 Set-StrictMode -Version Latest
@@ -24,6 +27,8 @@ $root = Split-Path -Parent $PSScriptRoot
 $project = Join-Path $root 'src/FluentSnap/FluentSnap.csproj'
 $keySource = Join-Path $root 'src/FluentSnap/Updates/ReleaseKey.cs'
 $guide = Join-Path $PSScriptRoot '快速上手.txt'
+$setupScript = Join-Path $PSScriptRoot 'Setup.iss'
+$setupName = 'FluentSnap-Setup-x64.exe'
 $sha256 = [System.Security.Cryptography.HashAlgorithmName]::SHA256
 
 function Assert-ReleaseVersion([string] $Value) {
@@ -31,6 +36,66 @@ function Assert-ReleaseVersion([string] $Value) {
         ($Value.Split('.') | Where-Object { [int]$_ -gt 65534 })) {
         throw '请使用三段数字版本号，例如 0.5.0。'
     }
+}
+
+function Resolve-InnoCompiler([string] $Path) {
+    if ($Path) {
+        $compiler = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path)
+        if ([IO.File]::Exists($compiler) -and [IO.Path]::GetFileName($compiler) -eq 'ISCC.exe') {
+            return $compiler
+        }
+        throw "请用 -IsccPath 指定现有的 Inno Setup 6 编译器 ISCC.exe。当前路径为 $Path"
+    }
+    foreach ($parent in ${env:ProgramFiles(x86)}, $env:ProgramFiles, "$env:LOCALAPPDATA\Programs") {
+        if (-not $parent) { continue }
+        $compiler = Join-Path $parent 'Inno Setup 6\ISCC.exe'
+        if ([IO.File]::Exists($compiler)) { return $compiler }
+    }
+    throw '找不到 Inno Setup 6。请先安装，或用 -IsccPath 指定 ISCC.exe。仅生成常规发行包时可用 -SkipSetup。'
+}
+
+function New-ReleaseSetup([string] $Compiler, [string] $Directory, [string] $Release) {
+    $source = Join-Path $Directory 'FluentSnap-win-x64'
+    if (-not [IO.File]::Exists((Join-Path $source 'coreclr.dll'))) { throw '便携版缺少自带的 .NET 运行时。' }
+    # The Simplified Chinese translation is shipped separately from the Inno 6 compiler.
+    $messages = Join-Path $root 'artifacts/tool-cache/ChineseSimplified-6.7.4.isl'
+    if (-not [IO.File]::Exists($messages)) {
+        [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($messages))
+        Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/jrsoftware/issrc/is-6_7_4/Files/Languages/Unofficial/ChineseSimplified.isl' -OutFile $messages
+    }
+    if ((Get-FileHash -LiteralPath $messages -Algorithm SHA256).Hash -ne '7D544B9BB1D142CFA11F2E5D3CC8ABE2E55F8E066C5124E3772675AA236E1278') {
+        throw '安装向导语言文件校验失败。'
+    }
+    & $Compiler '/Q' "/DAppVersion=$Release" "/DSourceDir=$source" "/DChineseMessages=$messages" "/O$Directory" $setupScript | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw "安装包编译失败，退出码 $LASTEXITCODE。" }
+    $output = Join-Path $Directory $setupName
+    if (-not [IO.File]::Exists($output) -or [IO.FileInfo]::new($output).Length -eq 0) {
+        throw "未生成有效的 $setupName。"
+    }
+    $info = [Diagnostics.FileVersionInfo]::GetVersionInfo($output)
+    # Inno Setup pads the fixed-width version strings with spaces.
+    $actual = if ($info.ProductVersion) { $info.ProductVersion.Trim() } else { $info.FileVersion.Trim() }
+    if ($actual -notin $Release, "$Release.0") {
+        throw "安装程序版本应为 $Release，实际为「$actual」。"
+    }
+}
+
+function Write-ReleaseChecksums([string] $Directory, [object[]] $Packages, [bool] $IncludeSetup) {
+    $names = @(
+        foreach ($package in $Packages) {
+            $package.full.name
+            if ($package.delta) { $package.delta.name }
+        }
+        if ($IncludeSetup) { $setupName }
+        'updates.json'
+        'updates.sig'
+    )
+    $lines = foreach ($name in $names | Sort-Object) {
+        $entry = Get-ReleaseEntry (Join-Path $Directory $name) $name
+        "$($entry.sha256)  $name"
+    }
+    $path = Join-Path $Directory 'SHA256SUMS.txt'
+    [IO.File]::WriteAllText($path, ($lines -join "`n") + "`n", [Text.UTF8Encoding]::new($false))
 }
 
 function Get-ReleaseSigner([string] $Path, [string] $PublicSource) {
@@ -219,6 +284,10 @@ $out = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($
 if ([IO.File]::Exists($out) -or ([IO.Directory]::Exists($out) -and (Get-ChildItem -LiteralPath $out -Force | Select-Object -First 1))) {
     throw '输出位置必须为新目录或空目录，避免混入其他版本的文件。'
 }
+if (-not $SkipSetup) {
+    $iscc = Resolve-InnoCompiler $IsccPath
+    if (-not [IO.File]::Exists($setupScript)) { throw "未找到安装脚本 $setupScript。" }
+}
 $keyFile = (Resolve-Path -LiteralPath $SigningKeyPath).ProviderPath
 if ($keyFile.StartsWith($root + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
     throw '请将发布私钥保存在仓库以外。'
@@ -254,6 +323,9 @@ try {
         [ordered]@{ id = $id; full = $full; files = $files; delta = $delta }
     }
     Write-ReleaseManifest $out $Version $packages $signingKey
-    Write-Host "FluentSnap $Version 的两种发行包与签名清单已生成到 $out"
 }
 finally { $signingKey.Dispose() }
+
+if (-not $SkipSetup) { New-ReleaseSetup $iscc $out $Version }
+Write-ReleaseChecksums $out $packages (-not $SkipSetup)
+Write-Host "FluentSnap $Version 的发行文件、签名清单和 SHA256SUMS.txt 已生成到 $out"

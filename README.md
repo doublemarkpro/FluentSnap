@@ -1,4 +1,4 @@
-# FluentSnap 0.5.0
+# FluentSnap 0.6.0
 
 FluentSnap 是一款基于 WinUI 3 的轻量 Windows x64 截图工具，支持选区标注、桌面贴图、滚动长截图和离线文字识别。
 
@@ -8,14 +8,18 @@ FluentSnap 是一款基于 WinUI 3 的轻量 Windows x64 截图工具，支持�
 
 ## 下载与运行
 
+**[下载安装程序 FluentSnap-Setup-x64.exe](https://github.com/doublemarkpro/FluentSnap/releases/latest/download/FluentSnap-Setup-x64.exe)**
+
+推荐新用户选择安装版。安装向导自带运行时，默认安装到当前用户的 `%LOCALAPPDATA%\Programs\FluentSnap`，提供开始菜单入口，可以在 Windows「已安装的应用」中卸载。安装时可选择创建桌面快捷方式和开机自启动。两项默认关闭。
+
 | [最新版本](https://github.com/doublemarkpro/FluentSnap/releases/latest) | 下载大小 | 适用环境 |
 | --- | --- | --- |
 | [轻量版 ZIP](https://github.com/doublemarkpro/FluentSnap/releases/latest/download/FluentSnap-lite-x64.zip) | 约 10 MiB | 已安装 x64 .NET 10 桌面运行时和兼容的 Windows App Runtime 2.x |
 | [便携版 ZIP](https://github.com/doublemarkpro/FluentSnap/releases/latest/download/FluentSnap-win-x64.zip) | 约 82 MiB | 自带运行时，适合新电脑或不确定运行时版本的用户 |
 
-完整解压到可写目录，双击 `FluentSnap.exe`。两个版本共用快捷键设置，切换版本前请先退出正在运行的 FluentSnap。
+ZIP 版本请完整解压到可写目录，双击 `FluentSnap.exe`。不同版本共用快捷键设置，切换版本前请先退出正在运行的 FluentSnap。
 
-**从 0.4.0 或更早版本升级**时，首次请下载上表中的完整压缩包。保存需要保留的图片，从托盘右键菜单选择「退出 FluentSnap」，再解压新版到新文件夹并启动。
+从 0.5.0 起可以在应用内直接更新。想把 ZIP 版换成安装版，或从 0.4.0 及更早版本升级时，先保存需要保留的图片，从托盘右键菜单选择「退出 FluentSnap」，再运行 Setup。安装到独立目录后，在想保留的那份程序里开启自启动。
 
 ## 全局快捷键
 
@@ -53,11 +57,17 @@ FluentSnap 是一款基于 WinUI 3 的轻量 Windows x64 截图工具，支持�
 
 **Ctrl + T 提取文字。** 在选区或编辑器中识别图片，也可识别拼接后的长图。识别由本机 Windows 完成，可用语言取决于已安装的文字识别语言包。校对并编辑结果后，选中所需文字复制，或点「复制全文」。
 
-## 托盘与更新
+## 开机自启动与托盘
 
-- 默认点 × 或按 Alt + F4 会收至托盘，贴图和全局快捷键仍可用。单击托盘图标恢复主窗口。在主窗口「…」中可更改「关闭时收至托盘」。程序不会设置开机自启动。
+- 在「…」中勾选「开机自启动」，下次登录 Windows 时，FluentSnap 会静默进入通知区域。直接按区域截图快捷键即可截图。手动双击程序或单击托盘图标可以打开主窗口。
+- 取消勾选即可关闭当前副本的自启动。可执行文件路径会写入当前用户的 Windows 启动项。移动 ZIP 版后请在新位置重新开启。若 Windows 已禁用该启动项，请在系统的「启动应用」中重新允许。
+- 默认点 × 或按 Alt + F4 会收至托盘，贴图和全局快捷键仍可用。可以单独取消「关闭时收至托盘」。选择「退出 FluentSnap」结束本次运行，已开启的自启动会在下次登录时生效。
+
+## 更新与校验
+
 - 从 0.5.0 起，在主窗口「…」或托盘右键菜单点「检查更新…」手动查询 [GitHub Releases](https://github.com/doublemarkpro/FluentSnap/releases)。更新或退出会关闭贴图，请先保存需要保留的图片。
 - 应用验证更新清单签名，并校验下载包和待安装文件的 SHA-256。优先使用匹配当前版本的增量包，不适用时回退到完整包。文件替换失败时会尝试回滚，若恢复不完整，请保留提示中的备份目录。
+- 安装版与便携版共用自带运行时的更新包，升级时无需重复安装。手动下载请选 Setup 或完整 ZIP。带 `-from-` 的文件供更新器使用。可用 `Get-FileHash .\FluentSnap-Setup-x64.exe -Algorithm SHA256` 对照 [SHA256SUMS.txt](https://github.com/doublemarkpro/FluentSnap/releases/latest/download/SHA256SUMS.txt)。
 
 ## 开发与测试
 
@@ -71,10 +81,10 @@ dotnet run --project src/FluentSnap -c Release
 
 测试使用合成图片和模拟快捷键注册，覆盖选区边界、DPI 布局、标注、贴图、快捷键冲突、滚动拼接和 OCR 等场景。缺少对应语言包时会跳过相关识别用例。[应用图标在深浅背景下的预览](docs/images/icon-preview.png) 可用 `dotnet run --file tools/DrawAppIcon.cs` 重新生成。
 
-发布者使用 PowerShell 7 运行 [tools/Publish.ps1](tools/Publish.ps1)，将 `FLUENTSNAP_KEY` 设为仓库外签名私钥的路径。私钥由发布者单独保管。以下命令在空输出目录中生成两种完整包、更新清单和签名。要同时生成增量包，请提供可信上版的 `-PreviousDirectory` 和 `-PreviousVersion`。
+发布者使用 PowerShell 7 和 Inno Setup 6.7.4 运行 [tools/Publish.ps1](tools/Publish.ps1)，将 `FLUENTSNAP_KEY` 设为仓库外签名私钥的路径。私钥由发布者单独保管。以下命令在空目录中生成 Setup、两种完整包、更新清单、签名和校验文件。可用 `-IsccPath` 指定 ISCC.exe 或用 `-SkipSetup` 跳过安装包。构建安装包时会下载并核验 [Inno Setup 简体中文语言文件](https://github.com/jrsoftware/issrc/blob/is-6_7_4/Files/Languages/Unofficial/ChineseSimplified.isl)。要生成增量包，请额外传入可信上版的 `-PreviousDirectory` 和 `-PreviousVersion`。
 
 ```powershell
-pwsh -File tools/Publish.ps1 -Version 0.5.0 -OutputDirectory artifacts/release-0.5 -SigningKeyPath $env:FLUENTSNAP_KEY
+pwsh -File tools/Publish.ps1 -Version 0.6.0 -OutputDirectory artifacts/release-0.6 -SigningKeyPath $env:FLUENTSNAP_KEY
 ```
 
 ## 开源参考与致谢

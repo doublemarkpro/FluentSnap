@@ -20,13 +20,13 @@ public sealed partial class MainWindow
 
     private async Task CheckForUpdatesAsync()
     {
-        BringForward();
+        await BringForwardAsync();
         string? work = null;
         try
         {
             string install = UpdateProcess.Root;
             string edition = ReleaseClient.Edition(install);
-            string label = edition == ReleaseClient.Lite ? "轻量版" : "便携版";
+            string label = edition == ReleaseClient.Lite ? "轻量版" : UpdateProcess.IsInstalled() ? "安装版" : "便携版";
             Version current = ReleaseClient.Current;
             using var http = ReleaseClient.CreateClient();
             var client = new ReleaseClient(http);

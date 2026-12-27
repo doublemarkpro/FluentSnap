@@ -66,9 +66,11 @@ internal sealed class HotkeyBindings : IDisposable
     private readonly Func<int, KeyChord, bool> _register;
     private readonly Action<int> _release;
     private readonly Dictionary<KeyChord, int> _active = [];
+    private string? _readWarning;
     public static readonly HotkeyAction[] Actions = Enum.GetValues<HotkeyAction>();
     public IReadOnlyDictionary<HotkeyAction, KeyChord?> Requested { get; private set; }
     public string? Warning { get; private set; }
+    internal bool HasUnavailable { get; private set; }
 
     public static string Label(HotkeyAction action) => action switch
     {
@@ -105,14 +107,26 @@ internal sealed class HotkeyBindings : IDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
-            Warning = "无法读取快捷键设置，当前使用默认值。";
+            _readWarning = "无法读取快捷键设置，当前使用默认值。";
         }
+        RegisterMissing();
+    }
 
+    // Retry only valid, requested chords that were unavailable at logon.
+    // Existing registrations retain their IDs and no settings are written.
+    internal void RegisterMissing()
+    {
+        Warning = _readWarning;
+        HasUnavailable = false;
         foreach (var action in Actions)
         {
             if (Requested[action] is not { } chord) continue;
             string? issue = Validate(action, Requested);
-            if (issue == null && !Add(chord)) issue = Occupied(chord);
+            if (issue == null && !_active.ContainsKey(chord) && !Add(chord))
+            {
+                HasUnavailable = true;
+                issue = Occupied(chord);
+            }
             if (issue != null) Warning ??= issue;
         }
     }
@@ -190,7 +204,8 @@ internal sealed class HotkeyBindings : IDisposable
             temporary = null;
             Requested = new Dictionary<HotkeyAction, KeyChord?>(draft);
             keep = draft.Values.OfType<KeyChord>().ToHashSet();
-            Warning = null;
+            HasUnavailable = false;
+            Warning = _readWarning = null;
             return null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

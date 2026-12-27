@@ -111,11 +111,14 @@
                         AutomationProperties.Name="更多" ToolTipService.ToolTip="更多操作">
                     <FontIcon Glyph="&#xE712;" FontSize="16"/>
                     <Button.Flyout>
-                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                        <MenuFlyout Placement="BottomEdgeAlignedRight" Opening="MoreMenu_Opening">
                             <MenuFlyoutItem Text="隐藏 / 显示贴图" Click="Toggle_Click"/>
                             <MenuFlyoutItem Text="关闭所有贴图" Click="ClosePins_Click"/>
                             <MenuFlyoutSeparator/>
                             <ToggleMenuFlyoutItem x:Name="AutoCopy" Text="截图进入编辑器时自动复制"/>
+                            <ToggleMenuFlyoutItem x:Name="StartWithWindows" Text="开机自启动" Click="StartWithWindows_Click"
+                                                  ToolTipService.ToolTip="登录 Windows 后静默启动到托盘，不打开主窗口"
+                                                  AutomationProperties.HelpText="登录 Windows 后静默启动到托盘，不打开主窗口"/>
                             <ToggleMenuFlyoutItem x:Name="CloseToTray" Text="关闭时收至托盘" IsChecked="True"
                                                   Click="CloseToTray_Click"
                                                   ToolTipService.ToolTip="关闭窗口后保留全局快捷键和贴图"/>

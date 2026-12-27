@@ -16,6 +16,12 @@ internal sealed class WindowHost : IDisposable
 
     public string? Warning => _attached ? _bindings.Warning : "无法接收全局快捷键，请重启应用。";
     public string GetShortcut(HotkeyAction action) => _bindings.GetShortcut(action);
+    internal bool HasUnavailable => _attached && _bindings.HasUnavailable;
+
+    internal void RetryUnavailable()
+    {
+        if (_dialog == null && HasUnavailable) _bindings.RegisterMissing();
+    }
 
     public WindowHost(nint hwnd, AppWindow window, Action<HotkeyAction> onHotkey)
     {

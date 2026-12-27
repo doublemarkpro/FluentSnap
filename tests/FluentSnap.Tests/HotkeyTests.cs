@@ -54,15 +54,42 @@ internal static class HotkeyTests
                 Console.WriteLine("PASS ApplyShortcutChangesAtomically");
             }
             Check(active.Count == 0, "Shutdown leaked an OS registration");
+            var saved = File.ReadAllText(path);
+            busy.UnionWith([f8, f9]);
+            using (var startup = new HotkeyBindings(path, Register, Release))
+            {
+                Check(startup.HasUnavailable && active.Count == 1, "Logon conflicts were not detected");
+                var stable = active.Single();
+                busy.Remove(f9);
+                startup.RegisterMissing();
+                Check(startup.HasUnavailable && startup.Warning?.Contains("F8") == true &&
+                    startup.GetShortcut(HotkeyAction.Region) == "F9" && active.Count == 2,
+                    "Partial retry lost a shortcut or cleared the remaining warning");
+                busy.Clear();
+                startup.RegisterMissing();
+                startup.RegisterMissing();
+                Check(!startup.HasUnavailable && startup.Warning == null && active.Count == 3 &&
+                    active[stable.Key] == stable.Value && startup.GetShortcut(HotkeyAction.Capture) == "F8" &&
+                    startup.GetShortcut(HotkeyAction.PinClipboard) == "" && File.ReadAllText(path) == saved,
+                    "A retry changed active registrations, enabled a cleared key or wrote settings");
+            }
+            Check(active.Count == 0, "Recovered registrations leaked on shutdown");
+            Console.WriteLine("PASS RetryLogonShortcutConflicts");
             using (var restored = new HotkeyBindings(path, Register, Release))
             {
                 Check(restored.GetShortcut(HotkeyAction.Region) == "F9", "Saved key not restored");
                 Check(restored.GetShortcut(HotkeyAction.PinClipboard) == "", "Cleared shortcut was re-enabled");
             }
             File.WriteAllText(path, "{");
+            busy.Add(region);
             using (var broken = new HotkeyBindings(path, Register, Release))
-                Check(broken.Warning != null && broken.GetShortcut(HotkeyAction.Region) == region.ToString(),
-                    "Corrupt settings were not reported");
+            {
+                busy.Clear();
+                broken.RegisterMissing();
+                Check(broken.Warning?.Contains("无法读取") == true && !broken.HasUnavailable &&
+                    broken.GetShortcut(HotkeyAction.Region) == region.ToString() && File.ReadAllText(path) == "{",
+                    "Recovering a shortcut hid a settings error or replaced corrupt settings");
+            }
 
             // Use a regular file as the parent directory to force an I/O failure.
             using (var readOnly = new HotkeyBindings(Path.Combine(path, "settings.json"), Register, Release))
