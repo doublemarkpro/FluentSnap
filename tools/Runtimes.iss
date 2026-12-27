@@ -5,6 +5,7 @@ const
   VCHash = '7aca0477c32519e54d888102ecf02495c8c05f83d61858a73bf75958ddc29835';
   VCFile = 'VC_redist.x64.exe';
   VCName = 'Microsoft Visual C++ 运行库 (x64)';
+  VCKey = 'SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64';
   DesktopURL = 'https://download.microsoft.com/download/91e2a7be-db21-4df0-be3e-56aa8b96af02/5fe82fec-2fb4-4a85-871a-859550d33f4c/windowsdesktop-runtime-10.0.16-win-x64.exe';
   DesktopHash = 'cb64d47d25e65b95d9a33acacabc8742bf432db2cc687e0642765566fc3a3fd3';
   DesktopFile = 'windowsdesktop-runtime-x64.exe';
@@ -26,13 +27,11 @@ begin
 end;
 
 function HasVCRuntime: Boolean;
-const
-  Key = 'SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64';
 var
   Installed: Cardinal;
 begin
-  Result := ((RegQueryDWordValue(HKLM64, Key, 'Installed', Installed) and (Installed = 1)) or
-             (RegQueryDWordValue(HKLM32, Key, 'Installed', Installed) and (Installed = 1))) and
+  Result := ((RegQueryDWordValue(HKLM64, VCKey, 'Installed', Installed) and (Installed = 1)) or
+             (RegQueryDWordValue(HKLM32, VCKey, 'Installed', Installed) and (Installed = 1))) and
             FileExists(ExpandConstant('{sys}\vcruntime140.dll')) and
             FileExists(ExpandConstant('{sys}\vcruntime140_1.dll')) and
             FileExists(ExpandConstant('{sys}\msvcp140_atomic_wait.dll')) and
