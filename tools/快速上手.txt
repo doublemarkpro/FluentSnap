@@ -2,12 +2,11 @@ FluentSnap 快速上手　｜　Windows x64
 
 安装与启动
 
-  轻量安装版　双击 FluentSnap-Setup-x64.exe，复用本机 x64 .NET 10 桌面运行时与 Windows App Runtime 2.x（至少 2.7）。缺少依赖时可按提示下载离线包。
-  离线安装版　双击 FluentSnap-Setup-Offline-x64.exe，已包含运行时。适合新电脑或覆盖安装旧版 Setup。
-  便携版　完整解压 FluentSnap-win-x64.zip，双击文件夹内的 FluentSnap.exe。已包含运行时。
-  轻量版　完整解压 FluentSnap-lite-x64.zip 后运行。与轻量安装版共用运行时要求。
-
-  使用 ZIP 版时，请保留同目录下的文件和子目录。切换版本前请先从托盘退出。
+  首次使用下载 FluentSnap-Setup-x64.exe，按向导安装。已有用户可在「…」中点「检查更新」。
+  安装程序会检查 Visual C++ 运行库、.NET 10 桌面运行时和 Windows App Runtime 2（x64）。
+  缺少的组件会从 Microsoft 自动下载、校验并安装。系统可能要求管理员授权。已安装的兼容组件会直接复用。
+  网络中断时可重试。若系统要求重启，请先保存工作，重启后再次运行安装程序。
+  若要覆盖旧版，请先保存所需图片并从托盘退出。原有 ZIP 版本可继续使用应用内更新。
   「开机自启动」默认关闭。启用后，登录 Windows 时 FluentSnap 会静默启动并留在系统托盘。
   此时可直接按快捷键截图，或单击托盘图标打开主窗口。
 

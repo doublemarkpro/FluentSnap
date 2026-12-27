@@ -1,4 +1,4 @@
-# FluentSnap 0.7.0
+# FluentSnap 0.8.0
 
 FluentSnap 是一款基于 WinUI 3 的轻量 Windows x64 截图工具，支持选区标注、桌面贴图、滚动长截图和离线文字识别。
 
@@ -6,24 +6,18 @@ FluentSnap 是一款基于 WinUI 3 的轻量 Windows x64 截图工具，支持�
 
 ![在示例文章上框选段落，选区下方显示标注、提取文字、长截图和贴图工具](docs/images/ocr-scroll-toolbar.png)
 
-## 下载与运行
+## 下载与安装
 
-**[下载轻量安装包](https://github.com/doublemarkpro/FluentSnap/releases/latest/download/FluentSnap-Setup-x64.exe)**　·　**[下载离线安装包](https://github.com/doublemarkpro/FluentSnap/releases/latest/download/FluentSnap-Setup-Offline-x64.exe)**
+**[下载 FluentSnap-Setup-x64.exe](https://github.com/doublemarkpro/FluentSnap/releases/latest/download/FluentSnap-Setup-x64.exe)**　·　Windows x64　·　约 8 MiB
 
-轻量安装包会检查本机运行时。缺少依赖或无法检测时，可在向导中打开离线包下载链接。两种安装包功能相同，默认安装到当前用户的 `%LOCALAPPDATA%\Programs\FluentSnap`，提供开始菜单入口，可以在 Windows「已安装的应用」中卸载。桌面快捷方式和开机自启动默认关闭。
+双击 Setup 即可开始安装。安装程序会分别检查 Visual C++ 运行库、.NET 10 桌面运行时和 Windows App Runtime 2（x64，至少 2.7）。已有兼容组件时无需联网。缺少组件时，安装程序会从 Microsoft 下载对应文件，校验 SHA-256 后自动安装，再次检查通过后继续。
 
-| [最新版本](https://github.com/doublemarkpro/FluentSnap/releases/latest) | 下载大小 | 适用环境 |
-| --- | --- | --- |
-| [轻量版 Setup](https://github.com/doublemarkpro/FluentSnap/releases/latest/download/FluentSnap-Setup-x64.exe) | 约 8 MiB | 复用 x64 .NET 10 桌面运行时与 Windows App Runtime 2.x（至少 2.7） |
-| [离线版 Setup](https://github.com/doublemarkpro/FluentSnap/releases/latest/download/FluentSnap-Setup-Offline-x64.exe) | 自带运行时 | 新电脑、离线安装、手动覆盖 v0.6.0 安装版 |
-| [轻量版 ZIP](https://github.com/doublemarkpro/FluentSnap/releases/latest/download/FluentSnap-lite-x64.zip) | 约 10 MiB | 同轻量版 Setup，解压使用 |
-| [便携版 ZIP](https://github.com/doublemarkpro/FluentSnap/releases/latest/download/FluentSnap-win-x64.zip) | 约 82 MiB | 自带运行时，适合新电脑或不确定运行时版本的用户 |
+首次安装可能出现 Windows 管理员授权提示。若三项都缺少，需额外下载约 195 MiB。网络中断或校验失败时可重试。若提示需要重启，请先保存工作，重启后再次运行 Setup。
 
-ZIP 版本请完整解压到可写目录，双击 `FluentSnap.exe`。不同版本共用快捷键设置，切换版本前请先退出正在运行的 FluentSnap。
-
-从 0.5.0 起，推荐在「…」→「检查更新」直接升级。v0.6.0 安装版自带运行时，手动覆盖升级请用离线包。要改装轻量版，请确认本机具备上述运行时，先卸载原安装版，再安装轻量版，按需重新勾选开机自启动。
-
-想把 ZIP 版换成安装版，或从 0.4.0 及更早版本升级时，先保存需要保留的图片，从托盘右键菜单选择「退出 FluentSnap」，再运行 Setup。安装到独立目录后，在想保留的那份程序里开启自启动。
+- 默认安装到当前用户的 `%LOCALAPPDATA%\Programs\FluentSnap`，提供开始菜单入口。桌面快捷方式和开机自启动默认关闭。
+- 已使用 v0.5.0 或更新版本时，推荐直接在「…」→「检查更新」升级。手动覆盖前请先保存截图和贴图，从托盘退出 FluentSnap。
+- 旧离线版可复用经校验的本地运行时。若安装目录的运行时不匹配，请使用应用内更新。原 ZIP 版本也可以继续使用应用内更新。
+- 可从 Windows「已安装的应用」卸载 FluentSnap。卸载时保留系统共享的运行时。
 
 ## 全局快捷键
 
@@ -72,7 +66,7 @@ ZIP 版本请完整解压到可写目录，双击 `FluentSnap.exe`。不同版�
 
 - 从 0.5.0 起，在主窗口「…」或托盘右键菜单点「检查更新…」手动查询 [GitHub Releases](https://github.com/doublemarkpro/FluentSnap/releases)。更新或退出会关闭贴图，请先保存需要保留的图片。
 - 应用验证更新清单签名，并校验下载包和待安装文件的 SHA-256。优先使用匹配当前版本的增量包，不适用时回退到完整包。文件替换失败时会尝试回滚，若恢复不完整，请保留提示中的备份目录。
-- 轻量安装版沿用轻量版更新包，离线安装版沿用便携版更新包。手动下载请选 Setup 或完整 ZIP。带 `-from-` 的文件供更新器使用。可用 `Get-FileHash .\FluentSnap-Setup-x64.exe -Algorithm SHA256` 对照 [SHA256SUMS.txt](https://github.com/doublemarkpro/FluentSnap/releases/latest/download/SHA256SUMS.txt)。
+- 手动安装只需要 Setup。用 PowerShell 执行 `Get-FileHash .\FluentSnap-Setup-x64.exe -Algorithm SHA256`，可与 [Release 正文](https://github.com/doublemarkpro/FluentSnap/releases/latest)中的校验值对照。附带的 `updates.json` 和 `updates.sig` 供客户端检查版本并验证签名，无需手动下载。
 
 ## 开发与测试
 
@@ -81,16 +75,21 @@ ZIP 版本请完整解压到可写目录，双击 `FluentSnap.exe`。不同版�
 ```powershell
 dotnet build FluentSnap.slnx -c Release
 dotnet run --project tests/FluentSnap.Tests -c Release --no-build
+pwsh -File tools/Test-Setup.ps1 -IsccPath "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
 dotnet run --project src/FluentSnap -c Release
 ```
 
 测试使用合成图片和模拟快捷键注册，覆盖选区边界、DPI 布局、标注、贴图、快捷键冲突、滚动拼接和 OCR 等场景。缺少对应语言包时会跳过相关识别用例。[应用图标在深浅背景下的预览](docs/images/icon-preview.png) 可用 `dotnet run --file tools/DrawAppIcon.cs` 重新生成。
 
+[安装器测试](tools/Test-Setup.ps1)用回环地址和模拟安装程序覆盖三项依赖的八种组合、错误哈希、非零退出码、安装后检测失败和状态查询异常。测试不会修改本机运行时。发布前需按 [运行时清单](tools/Runtimes.iss) 实际下载微软安装包，检查其数字签名和固定 SHA-256。
+
 发布者使用 PowerShell 7 和 Inno Setup 6.7.4 运行 [tools/Publish.ps1](tools/Publish.ps1)，将 `FLUENTSNAP_KEY` 设为仓库外签名私钥的路径。私钥由发布者单独保管。以下命令在空目录中生成 Setup、两种完整包、更新清单、签名和校验文件。可用 `-IsccPath` 指定 ISCC.exe 或用 `-SkipSetup` 跳过安装包。构建安装包时会下载并核验 [Inno Setup 简体中文语言文件](https://github.com/jrsoftware/issrc/blob/is-6_7_4/Files/Languages/Unofficial/ChineseSimplified.isl)。要生成增量包，请额外传入可信上版的 `-PreviousDirectory` 和 `-PreviousVersion`。
 
 ```powershell
-pwsh -File tools/Publish.ps1 -Version 0.7.0 -OutputDirectory artifacts/release-0.7 -SigningKeyPath $env:FLUENTSNAP_KEY
+pwsh -File tools/Publish.ps1 -Version 0.8.0 -OutputDirectory artifacts/release-0.8 -SigningKeyPath $env:FLUENTSNAP_KEY
 ```
+
+同一提交使用两个标签发布。先在 `vX.Y.Z` 的非 Latest 更新资源页上传两种完整 ZIP 和增量 ZIP，供旧客户端按固定地址读取。再将 `setup-vX.Y.Z` 设为 Latest，仅上传 Setup、`updates.json` 与 `updates.sig`，把 Setup 的 SHA-256 写在正文。两个更新文件的名称与签名格式需要保持兼容。
 
 ## 开源参考与致谢
 
