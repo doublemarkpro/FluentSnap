@@ -13,6 +13,11 @@ if (args is ["--verify-release", var release, var previous])
     await UpdateTests.VerifyPackagesAsync(release, previous);
     return;
 }
+if (args is ["--verify-window", var sample, var output])
+{
+    await WindowCornerTests.VerifySampleAsync(sample, output);
+    return;
+}
 
 Run(OpaqueCaptureIsIndependent);
 Run(TransparentPngRetainsAlpha);
@@ -34,6 +39,7 @@ PinInteractionTests.Run();
 OverlayTests.Run();
 LoupeTests.Run();
 CaptureInteractionTests.Run();
+WindowCornerTests.Run();
 CaptureWorkflowTests.Run();
 ScrollStitchTests.Run();
 await OcrTests.RunAsync();
@@ -48,16 +54,53 @@ Console.WriteLine($"PASS {nameof(ClipboardImagePackage)}");
 static async Task ClipboardImagePackage()
 {
     using var source = new Bitmap(35, 20);
+    var edge = Color.FromArgb(95, 17, 73, 141);
+    source.SetPixel(2, 1, edge);
     source.SetPixel(11, 8, Color.Orange);
     using var buffer = new InMemoryRandomAccessStream();
     var package = await ImageTransfer.CreateImagePackageAsync(source, buffer);
-    var reference = await package.GetView().GetBitmapAsync();
+    var view = package.GetView();
+    Check(view.Contains("PNG"), "Alpha-capable capture did not offer native PNG");
+    using var png = await ImageTransfer.ReadImagePackageAsync(view);
+    Check(png?.GetPixel(0, 0).A == 0, "Clipboard lost transparent corner");
+    Pixel(png!, 2, 1, edge);
+
+    // Reading and closing PNG must not invalidate the standard bitmap.
+    var reference = await view.GetBitmapAsync();
     using var imageStream = await reference.OpenReadAsync();
     using var stream = imageStream.AsStreamForRead();
     using var decoded = new Bitmap(stream);
     Check(decoded.Size == source.Size, "Clipboard bitmap size changed");
     Pixel(decoded, 11, 8, Color.Orange);
+    Pixel(decoded, 2, 1, edge);
     Check(decoded.GetPixel(0, 0).A == 0, "Clipboard lost alpha channel");
+
+    using var opaque = new Bitmap(4, 3, PixelFormat.Format32bppRgb);
+    using var ordinary = new InMemoryRandomAccessStream();
+    var rgb = await ImageTransfer.CreateImagePackageAsync(opaque, ordinary);
+    using var standard = await ImageTransfer.ReadImagePackageAsync(rgb.GetView());
+    Check(standard?.Size == opaque.Size, "Ordinary bitmap read failed");
+    Pixel(standard!, 0, 0, Color.Black);
+
+    // Prefer the original PNG to the flattened bitmap supplied by other apps.
+    var mixed = new Windows.ApplicationModel.DataTransfer.DataPackage();
+    mixed.SetBitmap(RandomAccessStreamReference.CreateFromStream(ordinary));
+    mixed.SetData("PNG", buffer.CloneStream());
+    using var preferred = await ImageTransfer.ReadImagePackageAsync(mixed.GetView());
+    Check(preferred?.Size == source.Size, "Bitmap shadowed the transparent PNG");
+    Pixel(preferred!, 2, 1, edge);
+    using var invalid = new InMemoryRandomAccessStream();
+    mixed.SetData("PNG", invalid);
+    using var fallback = await ImageTransfer.ReadImagePackageAsync(mixed.GetView());
+    Check(fallback?.Size == opaque.Size, "Invalid PNG blocked standard bitmap fallback");
+
+    using var bytes = new MemoryStream();
+    source.Save(bytes, ImageFormat.Png);
+    var legacy = ImageTransfer.CreateLegacyImagePackage(source, bytes);
+    Check(legacy.ContainsImage(), "Missing legacy bitmap");
+    Check(legacy.TryGetData<MemoryStream>("PNG", false, out var raw), "Missing legacy PNG");
+    using var legacyPng = new Bitmap(raw!);
+    Pixel(legacyPng, 2, 1, edge);
 }
 
 static async Task PngSaveRoundTrip()
@@ -70,12 +113,17 @@ static async Task PngSaveRoundTrip()
         using var source = new Bitmap(100, 50, PixelFormat.Format32bppRgb);
         using var output = MarkRenderer.Render(source,
             [new Mark(MarkTool.Cover, Color.Gold, 3, [new(20, 20), new(80, 40)])]);
+        var edge = Color.FromArgb(112, 80, 47, 181);
+        output.SetPixel(0, 0, Color.FromArgb(0));
+        output.SetPixel(2, 1, edge);
         await ImageTransfer.SaveAsync(file, output);
         using var image = new Bitmap(path);
         Check(image.RawFormat.Guid == ImageFormat.Png.Guid && image.Size == source.Size, "PNG format or size changed");
         Check(new FileInfo(path).Length < 65536, "Stale data in saved file");
         Pixel(image, 30, 30, Color.Gold);
         Pixel(image, 10, 10, Color.Black);
+        Check(image.GetPixel(0, 0).A == 0, "Saved PNG lost transparent corner");
+        Pixel(image, 2, 1, edge);
     }
     finally
     {

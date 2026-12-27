@@ -21,19 +21,23 @@ internal static class MarkStyle
 internal static class MarkRenderer
 {
     // Coordinates and stroke widths are in source pixels, independent of preview zoom.
-    public static Bitmap Render(Bitmap original, IEnumerable<Mark> marks)
+    public static Bitmap Render(Bitmap original, IEnumerable<Mark> marks, int cornerRadius = 0)
     {
         var output = original.Clone(new Rectangle(Point.Empty, original.Size), PixelFormat.Format32bppArgb);
         try
         {
-            using var canvas = Graphics.FromImage(output);
-            foreach (var mark in marks)
+            using (var canvas = Graphics.FromImage(output))
             {
-                if (mark.Tool == MarkTool.Mosaic)
-                    Pixelate(canvas, output, mark);
-                else
-                    Draw(canvas, mark);
+                foreach (var mark in marks)
+                {
+                    if (mark.Tool == MarkTool.Mosaic)
+                        Pixelate(canvas, output, mark);
+                    else
+                        Draw(canvas, mark);
+                }
             }
+            // An annotation crossing the boundary must not fill a transparent corner.
+            if (cornerRadius > 0) Capture.WindowCorners.Apply(output, cornerRadius);
             return output;
         }
         catch

@@ -383,7 +383,7 @@ public sealed partial class MainWindow : Window
                     if (!await CanReplaceAsync()) return;
                     await BringForwardAsync();
                     transferred = true;
-                    Present(image);
+                    Present(image, cornerRadius: result.CornerRadius);
                     Report("剪贴板暂不可用，可重新复制或另存为");
                     return;
                 }
@@ -404,13 +404,13 @@ public sealed partial class MainWindow : Window
             if (!await CanReplaceAsync()) return;
             await BringForwardAsync();
             transferred = true;
-            Present(image, result.Marks);
+            Present(image, result.Marks, result.CornerRadius);
             if (AutoCopy.IsChecked && result.Action == CaptureAction.Edit) await CopyAsync();
         }
         finally { if (!transferred) image.Dispose(); }
     }
 
-    private void Present(Bitmap image, Editing.Mark[]? marks = null)
+    private void Present(Bitmap image, Editing.Mark[]? marks = null, int cornerRadius = 0)
     {
         if (_editor == null)
         {
@@ -427,7 +427,7 @@ public sealed partial class MainWindow : Window
             EditorSlot.Content = editor;
         }
         EditorSlot.Visibility = Visibility.Visible;
-        _editor.LoadImage(image, marks);
+        _editor.LoadImage(image, marks, cornerRadius);
         _modified = _editor.HasMarks;
         _copiedSequence = 0;
         Welcome.Visibility = HideButton.Visibility = Visibility.Collapsed;

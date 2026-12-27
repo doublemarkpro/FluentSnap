@@ -15,6 +15,7 @@ internal sealed class PinWindow : Form
     private PinAction _pressed;
     private bool _inside, _restore, _transferring, _closeAfterTransfer;
     private double _zoom;
+    private int _corner;
 
     private float DpiScale => DeviceDpi / 96f;
     private int OpacityPercent => (int)Math.Round(Opacity * 100);
@@ -37,6 +38,23 @@ internal sealed class PinWindow : Form
         SetStyle(ControlStyles.Opaque | ControlStyles.AllPaintingInWmPaint |
             ControlStyles.ResizeRedraw | ControlStyles.StandardDoubleClick, true);
         SetInitialBounds(selection);
+        int radius = PinLayout.CornerRadius(image);
+        if (radius > 0)
+        {
+            var size = image.Size;
+            var clipped = Size.Empty;
+            // WinForms owns the region. Never replace it while merely moving a pin.
+            void ClipCorners()
+            {
+                if (ClientSize == clipped || ClientSize.Width < 3 || ClientSize.Height < 3) return;
+                clipped = ClientSize;
+                var shape = PinLayout.RoundedRegion(clipped, size, radius);
+                _corner = shape.Corner;
+                Region = shape.Clip;
+            }
+            ClipCorners();
+            ClientSizeChanged += (_, _) => ClipCorners();
+        }
         BuildMenu();
         _noticeTimer.Tick += (_, _) =>
         {
@@ -100,7 +118,7 @@ internal sealed class PinWindow : Form
 
     protected override void OnPaint(PaintEventArgs e) =>
         PinChrome.Paint(e.Graphics, e.ClipRectangle, _image, ClientSize, TopMost, Bar,
-            _hovered, DpiScale, _notice, OpacityPercent);
+            _hovered, DpiScale, _notice, OpacityPercent, _corner);
 
     protected override void OnMouseEnter(EventArgs e)
     {

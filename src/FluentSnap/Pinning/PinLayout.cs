@@ -1,10 +1,57 @@
 using System.Drawing;
+using System.Drawing.Drawing2D;
 
 namespace FluentSnap.Pinning;
 
-// All rectangles here refer to image pixels on the virtual desktop, excluding the border.
 internal static class PinLayout
 {
+    // Clipboard PNGs have no window metadata. Read the top edge up to the
+    // first opaque pixel once, then check for matching curves on all corners.
+    public static int CornerRadius(Bitmap image)
+    {
+        int limit = Math.Min(48, Math.Min(image.Width, image.Height) / 2);
+        if (limit < 4 || !Image.IsAlphaPixelFormat(image.PixelFormat) || image.GetPixel(0, 0).A != 0)
+            return 0;
+
+        int radius = 1;
+        while (radius < limit && image.GetPixel(radius, 0).A < 255) radius++;
+        if (radius < 4) return 0;
+        foreach (int x in new[] { 0, image.Width - 1 })
+        foreach (int y in new[] { 0, image.Height - 1 })
+        {
+            int dx = x == 0 ? 1 : -1, dy = y == 0 ? 1 : -1;
+            byte Alpha(int u, int v) => image.GetPixel(x + dx * u, y + dy * v).A;
+            if (Alpha(0, 0) != 0 || Alpha(0, radius / 3) >= 128 || Alpha(radius / 3, 0) >= 128 ||
+                Alpha(0, radius) < 240 || Alpha(radius, 0) < 240 || Alpha(radius / 2, radius / 2) < 240)
+                return 0;
+        }
+        return radius;
+    }
+
+    public static (Region Clip, int Corner) RoundedRegion(Size client, Size image, int radius)
+    {
+        // The one-pixel frame sits outside the bitmap at every zoom level.
+        float scale = Math.Min((client.Width - 2f) / image.Width, (client.Height - 2f) / image.Height);
+        float outer = 1 + radius * scale;
+        // GDI+ rounds subpixel arcs differently on opposite sides of an HWND.
+        // Mirror the few rows intersected by a corner so the outline stays
+        // symmetric, including a small dialog zoomed down to half size.
+        using var path = new GraphicsPath();
+        int row = 0;
+        for (; row < client.Height / 2 && row < outer; row++)
+        {
+            double y = outer - row - .5;
+            int cut = (int)Math.Round(outer - Math.Sqrt(outer * outer - y * y));
+            if (cut <= 0) break;
+            int width = client.Width - 2 * cut;
+            path.AddRectangle(new Rectangle(cut, row, width, 1));
+            path.AddRectangle(new Rectangle(cut, client.Height - row - 1, width, 1));
+        }
+        path.AddRectangle(new Rectangle(0, row, client.Width, client.Height - 2 * row));
+        return (new Region(path), (int)Math.Ceiling(outer));
+    }
+
+    // Position and zoom refer to image pixels on the virtual desktop, excluding the border.
     public static (Rectangle Bounds, double Zoom) Initial(Size image, Rectangle? selection, Rectangle workArea)
     {
         if (selection is { Width: > 0, Height: > 0 } area &&

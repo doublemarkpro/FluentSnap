@@ -28,6 +28,7 @@ public sealed partial class Editor : UserControl
     private uint? _pointer;
     private float _stroke;
     private Bitmap? _original;
+    private int _cornerRadius;
     private Bitmap? _preview;
     private WriteableBitmap? _display;
     private byte[] _pixels = [];
@@ -50,10 +51,11 @@ public sealed partial class Editor : UserControl
     }
 
     // Ownership transfers to the editor until the next image or window close.
-    internal void LoadImage(Bitmap bitmap, Mark[]? marks)
+    internal void LoadImage(Bitmap bitmap, Mark[]? marks, int cornerRadius)
     {
         Clear();
         _original = bitmap;
+        _cornerRadius = cornerRadius;
         if (marks != null) _marks.AddRange(marks);
         Dimensions = $"{bitmap.Width} × {bitmap.Height} px";
         Visibility = Visibility.Visible;
@@ -81,7 +83,7 @@ public sealed partial class Editor : UserControl
     internal Bitmap Export()
     {
         CommitText();
-        return MarkRenderer.Render(_original!, _marks);
+        return MarkRenderer.Render(_original!, _marks, _cornerRadius);
     }
 
     private void Dismiss_Click(object sender, RoutedEventArgs e) => DismissRequested?.Invoke();

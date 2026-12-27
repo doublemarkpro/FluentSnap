@@ -47,6 +47,13 @@ internal static class ToolIcons
                     Lines(new(9, 4.5f), new(19.5f, 4.5f), new(19.5f, 15));
                     break;
                 case "Rectangle": Box(2.5f, 4.5f, 19, 15); break;
+                case "Corners":
+                    Lines(new(4, 20), new(4, 13));
+                    g.DrawArc(pen, 4, 4, 18, 18, 180, 90);
+                    Lines(new(13, 4), new(20, 4));
+                    Lines(new(4, 7), new(4, 4), new(7, 4));
+                    g.FillEllipse(brush, 12, 12, 3.5f, 3.5f);
+                    break;
                 case "Ellipse": g.DrawEllipse(pen, 2.5f, 4, 19, 16); break;
                 case "Pen":
                     Lines(new(3, 21), new(4.5f, 15.5f), new(16.5f, 3.5f), new(18.5f, 3), new(21, 5.5f),

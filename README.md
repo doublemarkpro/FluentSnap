@@ -1,4 +1,4 @@
-# FluentSnap 0.8.0
+# FluentSnap 0.9.0
 
 FluentSnap 是一款基于 WinUI 3 的轻量 Windows x64 截图工具，支持选区标注、桌面贴图、滚动长截图和离线文字识别。
 
@@ -10,7 +10,14 @@ FluentSnap 是一款基于 WinUI 3 的轻量 Windows x64 截图工具，支持�
 
 **[下载 FluentSnap-Setup-x64.exe](https://github.com/doublemarkpro/FluentSnap/releases/latest/download/FluentSnap-Setup-x64.exe)**　·　Windows x64　·　约 8 MiB
 
-双击 Setup 即可开始安装。安装程序会分别检查 Visual C++ 运行库、.NET 10 桌面运行时和 Windows App Runtime 2（x64，至少 2.7）。已有兼容组件时无需联网。缺少组件时，安装程序会从 Microsoft 下载对应文件，校验 SHA-256 后自动安装，再次检查通过后继续。
+双击 Setup 开始安装。新版向导默认跟随 Windows 的应用主题，点击右上角的月亮或太阳可切换深浅色。安装位置、桌面快捷方式和开机自启动都在首页。再次运行时可在原目录更新或修复。
+
+<p>
+  <img src="docs/images/setup-light.png" width="49%" alt="浅色安装向导，显示安装路径和两个可选项" />
+  <img src="docs/images/setup-dark.png" width="49%" alt="深色安装向导，可在右上角切回浅色" />
+</p>
+
+安装程序会分别检查 Visual C++ 运行库、.NET 10 桌面运行时和 Windows App Runtime 2（x64，至少 2.7）。已有兼容组件时无需联网。若有缺失，点击「查看组件」可看到[所需组件和预计下载量](docs/images/setup-runtimes.png)。点击「下载并安装」后，向导会从 Microsoft 下载对应文件，校验 SHA-256 后自动安装，再次检查通过后继续。下载过程中可以取消。
 
 首次安装可能出现 Windows 管理员授权提示。若三项都缺少，需额外下载约 195 MiB。网络中断或校验失败时可重试。若提示需要重启，请先保存工作，重启后再次运行 Setup。
 
@@ -35,6 +42,8 @@ FluentSnap 是一款基于 WinUI 3 的轻量 Windows x64 截图工具，支持�
 ## 框选与标注
 
 - **选择范围**　区域模式下单击吸附的窗口，或拖动自由框选。开始拖动前按 Tab 切换窗口吸附，按 M 开关像素放大镜。全屏模式会截取整个虚拟桌面。
+- **透明圆角**　单击吸附的窗口时，FluentSnap 会尝试识别四角轮廓，去掉窗框外露出的桌面。按 **R** 或点击工具栏左起第二个按钮，可在圆角和直角间切换。手动框选默认保留矩形。移动或调整吸附的选区后，自动圆角会停用。
+- **保留透明度**　保存 PNG、贴图及粘贴到支持透明 PNG 的应用可保留圆角。只接收普通位图的应用可能填充背景色。全屏和滚动长截图使用矩形。
 - **逐像素调整**　方向键移动选区，Ctrl + 方向键调整左边或上边，Shift + 方向键调整右边或下边。
 - **标注**　选区旁提供矩形、椭圆、箭头、画笔、马赛克、纯色遮盖和文字。按 Enter 确认文字，Ctrl + Z 撤销，Ctrl + Y 重做。
 - **复制**　双击选区、按 Enter 或 Ctrl + C。Ctrl + S 保存 PNG，Esc 或右键取消截图。也可将选区送入编辑器继续修改。
@@ -76,6 +85,7 @@ FluentSnap 是一款基于 WinUI 3 的轻量 Windows x64 截图工具，支持�
 dotnet build FluentSnap.slnx -c Release
 dotnet run --project tests/FluentSnap.Tests -c Release --no-build
 pwsh -File tools/Test-Setup.ps1 -IsccPath "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+pwsh -File tools/Test-Wizard.ps1
 dotnet run --project src/FluentSnap -c Release
 ```
 
@@ -83,10 +93,14 @@ dotnet run --project src/FluentSnap -c Release
 
 [安装器测试](tools/Test-Setup.ps1)用回环地址和模拟安装程序覆盖三项依赖的八种组合、错误哈希、非零退出码、安装后检测失败和状态查询异常。测试不会修改本机运行时。发布前需按 [运行时清单](tools/Runtimes.iss) 实际下载微软安装包，检查其数字签名和固定 SHA-256。
 
+[安装向导](installer/Wizard.xaml)沿用 [FluentFind](https://github.com/doublemarkpro/FluentFind) 的 WinUI 风格，使用 Windows 自带的 .NET Framework 4.8 和 WPF，首次安装时无需预装应用依赖。单文件 Setup 内嵌 Inno Setup 引擎，探测与安装共用一套运行时检查。命令行部署仍支持 `/VERYSILENT`、`/DIR`、`/TASKS`、`/LOG` 等 Inno 参数。
+
+[向导测试](tools/Test-Wizard.ps1)检查主题切换、路径、组件列表、进度和按钮边界，在 `artifacts/qa/wizard-previews` 生成两倍分辨率的界面预览。指定 `-Payload` 为已发布的 `FluentSnap-lite-x64` 目录时，预览会读取该版本号和实际文件大小。
+
 发布者使用 PowerShell 7 和 Inno Setup 6.7.4 运行 [tools/Publish.ps1](tools/Publish.ps1)，将 `FLUENTSNAP_KEY` 设为仓库外签名私钥的路径。私钥由发布者单独保管。以下命令在空目录中生成 Setup、两种完整包、更新清单、签名和校验文件。可用 `-IsccPath` 指定 ISCC.exe 或用 `-SkipSetup` 跳过安装包。构建安装包时会下载并核验 [Inno Setup 简体中文语言文件](https://github.com/jrsoftware/issrc/blob/is-6_7_4/Files/Languages/Unofficial/ChineseSimplified.isl)。要生成增量包，请额外传入可信上版的 `-PreviousDirectory` 和 `-PreviousVersion`。
 
 ```powershell
-pwsh -File tools/Publish.ps1 -Version 0.8.0 -OutputDirectory artifacts/release-0.8 -SigningKeyPath $env:FLUENTSNAP_KEY
+pwsh -File tools/Publish.ps1 -Version 0.9.0 -OutputDirectory artifacts/release-0.9 -SigningKeyPath $env:FLUENTSNAP_KEY
 ```
 
 同一提交使用两个标签发布。先在 `vX.Y.Z` 的非 Latest 更新资源页上传两种完整 ZIP 和增量 ZIP，供旧客户端按固定地址读取。再将 `setup-vX.Y.Z` 设为 Latest，仅上传 Setup、`updates.json` 与 `updates.sig`，把 Setup 的 SHA-256 写在正文。两个更新文件的名称与签名格式需要保持兼容。

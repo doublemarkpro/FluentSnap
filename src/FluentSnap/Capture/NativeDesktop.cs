@@ -48,7 +48,8 @@ internal static class NativeDesktop
 
     // Snapshot the z-order before showing the overlay. Coordinates are physical
     // pixels relative to the frozen frame, even on monitors left of the primary.
-    public static List<Rectangle> ListWindows(Rectangle desktop, List<nint>? handles = null)
+    public static List<Rectangle> ListWindows(Rectangle desktop, List<nint>? handles = null,
+        HashSet<Rectangle>? squareWindows = null)
     {
         const int extendedFrameBounds = 9, cloaked = 14;
         const int exStyle = -20, wsExTransparent = 0x20;
@@ -65,13 +66,15 @@ internal static class NativeDesktop
                 && !GetWindowRect(window, out frame))
                 return true;
 
-            var bounds = Rectangle.FromLTRB(frame.Left, frame.Top, frame.Right, frame.Bottom);
-            bounds.Intersect(desktop);
+            var original = Rectangle.FromLTRB(frame.Left, frame.Top, frame.Right, frame.Bottom);
+            var bounds = Rectangle.Intersect(original, desktop);
             if (bounds.Width > 0 && bounds.Height > 0)
             {
+                bool square = bounds != original || IsZoomed(window);
                 bounds.Offset(-desktop.X, -desktop.Y);
                 windows.Add(bounds);
                 handles?.Add(window);
+                if (square) squareWindows?.Add(bounds);
             }
             return true;
         }, 0))
@@ -100,6 +103,8 @@ internal static class NativeDesktop
     private static extern bool IsWindowVisible(nint window);
     [DllImport("user32.dll")]
     private static extern bool IsIconic(nint window);
+    [DllImport("user32.dll")]
+    private static extern bool IsZoomed(nint window);
     [DllImport("user32.dll")]
     private static extern int GetWindowLongW(nint window, int index);
     [DllImport("user32.dll")]

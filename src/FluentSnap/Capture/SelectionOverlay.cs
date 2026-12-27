@@ -36,12 +36,13 @@ internal sealed class SelectionOverlay : Form
     private bool PinBusy => _closing || _input != null || _pressed != null || _copyOnRelease;
     private bool MiddleBusy => PinBusy || ModifierKeys != Keys.None || (MouseButtons & ~MouseButtons.Middle) != 0;
 
-    public SelectionOverlay(Bitmap frame, Rectangle desktop, List<Rectangle> windows, bool windowOnly)
+    public SelectionOverlay(Bitmap frame, Rectangle desktop, List<Rectangle> windows, bool windowOnly,
+        IReadOnlySet<Rectangle>? squareWindows = null)
     {
         _frame = frame;
         _desktop = desktop;
         _windowMode = windowOnly;
-        _session = new SelectionSession(frame, windows, windowOnly);
+        _session = new SelectionSession(frame, windows, windowOnly, squareWindows);
         _pin = new SelectionPinGesture(_session);
         AutoScaleMode = AutoScaleMode.None;
         FormBorderStyle = FormBorderStyle.None;
@@ -170,6 +171,13 @@ internal sealed class SelectionOverlay : Form
         }
         switch (keyData)
         {
+            case Keys.R:
+                if (((long)msg.LParam & (1L << 30)) == 0 && !PinBusy)
+                {
+                    _session.ToggleCorners();
+                    RefreshBar();
+                }
+                break;
             case Keys.Enter:
             case Keys.Control | Keys.C: Finish(CaptureAction.Copy); break;
             case Keys.Control | Keys.S: Finish(CaptureAction.Save); break;
@@ -465,7 +473,7 @@ internal sealed class SelectionOverlay : Form
     {
         var graphics = e.Graphics;
         float scale = _session.Scale;
-        Selection.DrawFrame(graphics, _frame, _session.Area, scale);
+        Selection.DrawFrame(graphics, _frame, _session.Area, scale, _session.CornerRadius);
         _session.DrawMarks(graphics);
         if (!_session.Ready || (_session.Dragging && !_session.Drawing))
         {

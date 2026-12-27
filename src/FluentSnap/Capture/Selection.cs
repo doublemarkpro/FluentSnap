@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.Drawing.Drawing2D;
 
 namespace FluentSnap.Capture;
 
@@ -25,11 +26,13 @@ internal static class Selection
         return rect.Width > 0 && rect.Height > 0 ? rect : Rectangle.Empty;
     }
 
-    public static void DrawFrame(Graphics graphics, Bitmap frame, Rectangle selection, float scale)
+    public static void DrawFrame(Graphics graphics, Bitmap frame, Rectangle selection, float scale, int radius = 0)
     {
         graphics.DrawImageUnscaled(frame, Point.Empty);
         var state = graphics.Save();
-        graphics.ExcludeClip(selection);
+        using var outline = radius > 0 ? RoundedOutline(selection, radius) : null;
+        if (outline == null) graphics.ExcludeClip(selection);
+        else graphics.SetClip(outline, CombineMode.Exclude);
         using var dim = new SolidBrush(Color.FromArgb(108, 8, 16, 32));
         graphics.FillRectangle(dim, new Rectangle(Point.Empty, frame.Size));
         graphics.Restore(state);
@@ -37,7 +40,25 @@ internal static class Selection
         if (selection.IsEmpty)
             return;
         using var pen = new Pen(Color.FromArgb(0, 103, 192), 2 * scale);
+        if (outline != null)
+        {
+            state = graphics.Save();
+            graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            using var outside = RoundedOutline(Rectangle.Inflate(selection, 1, 1), radius + 1);
+            graphics.DrawPath(pen, outside);
+            graphics.DrawPath(Pens.White, outline);
+            graphics.Restore(state);
+            return;
+        }
         graphics.DrawRectangle(pen, Rectangle.Inflate(selection, 1, 1));
         graphics.DrawRectangle(Pens.White, selection);
+    }
+
+    internal static GraphicsPath RoundedOutline(Rectangle selection, int radius)
+    {
+        var path = new GraphicsPath();
+        // GDI+ uses the bounding size of each arc, in physical pixels.
+        path.AddRoundedRectangle(selection, new Size(radius * 2, radius * 2));
+        return path;
     }
 }

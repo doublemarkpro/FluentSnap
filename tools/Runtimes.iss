@@ -14,14 +14,82 @@ const
   AppRuntimeFile = 'WindowsAppRuntimeInstall-x64.exe';
   DesktopName = '.NET 10 桌面运行时 (x64)';
   AppRuntimeName = 'Windows App Runtime 2 (x64)';
+  Cancelled = '已取消下载。';
 
 var
   Downloads: TDownloadWizardPage;
   Progress: TOutputProgressWizardPage;
+  LastPercent: Integer;
+  WizardInstall: Boolean;
+  LastDownload: string;
+  LastReceived: Int64;
+
+function MoveFileEx(Existing, Destination: string; Flags: Cardinal): Boolean;
+  external 'MoveFileExW@kernel32.dll stdcall';
+
+{ The WPF parent owns this private directory. Replace the state atomically
+  so polling never sees a partial message. Plain silent installs use no IPC. }
+procedure ReportState(const State: string);
+var
+  Path: string;
+  Attempt: Integer;
+begin
+  if not WizardInstall and (GetEnv('FLUENTSNAP_WIZARD') <> 'probe') then Exit;
+  Path := ExpandConstant('{src}\wizard.state');
+  if SaveStringToFile(Path + '.tmp', UTF8Encode(State), False) then
+    for Attempt := 1 to 3 do begin
+      if MoveFileEx(Path + '.tmp', Path, 1) then Exit;
+      Sleep(10);
+    end;
+  Log('Cannot publish setup progress.');
+end;
+
+procedure ReportFailure(Message: string);
+begin
+  if Message = Cancelled then
+    ReportState('cancel')
+  else begin
+    StringChangeEx(Message, #13#10, ' ', True);
+    StringChangeEx(Message, #13, ' ', True);
+    StringChangeEx(Message, #10, ' ', True);
+    StringChangeEx(Message, '|', ' ', True);
+    ReportState('error|' + Message);
+  end;
+end;
+
+function CancelRequested: Boolean;
+begin
+  Result := WizardInstall and FileExists(ExpandConstant('{src}\wizard.cancel'));
+end;
+
+function DownloadProgress(const Url, BaseName: string; const Received, Total: Int64): Boolean;
+begin
+  Result := not CancelRequested;
+  { Bound IPC writes during large downloads. Still allow cancellation at every callback. }
+  if Result and WizardInstall and ((BaseName <> LastDownload) or
+      (Received - LastReceived >= 262144) or (Received = Total)) then begin
+    LastDownload := BaseName;
+    LastReceived := Received;
+    ReportState('download|' + BaseName + '|' + IntToStr(Received) + '|' + IntToStr(Total));
+  end;
+end;
+
+procedure CurInstallProgressChanged(CurProgress, MaxProgress: Integer);
+var
+  Percent: Integer;
+begin
+  if not WizardInstall or (MaxProgress <= 0) then Exit;
+  Percent := (Int64(CurProgress) * 100) div MaxProgress;
+  if Percent = LastPercent then Exit;
+  LastPercent := Percent;
+  ReportState('copy|' + IntToStr(Percent));
+end;
 
 procedure InitializeWizard;
 begin
-  Downloads := CreateDownloadPage('正在下载缺少的运行时', '从 Microsoft 下载，校验通过后自动安装。', nil);
+  WizardInstall := GetEnv('FLUENTSNAP_WIZARD') = 'install';
+  LastPercent := -1;
+  Downloads := CreateDownloadPage('正在下载缺少的运行时', '从 Microsoft 下载，校验通过后自动安装。', @DownloadProgress);
   Downloads.ShowBaseNameInsteadOfUrl := True;
   Progress := CreateOutputProgressPage('正在准备 FluentSnap', '首次安装可能需要几分钟。');
 end;
@@ -92,6 +160,76 @@ begin
               '', SW_HIDE, ewWaitUntilTerminated, Result) then Result := 11;
 end;
 
+{ The same probe drives the preview and the final pre-installation check. }
+function MissingRuntimes(var Missing: Integer): string;
+var
+  Status: Integer;
+begin
+  Result := '';
+  Missing := 0;
+  if not HasVCRuntime then Missing := Missing or 1;
+  if not HasDesktopRuntime then Missing := Missing or 2;
+  Status := AppRuntimeStatus;
+  Log(Format('Runtime check: VC missing=%d, .NET missing=%d, Windows App Runtime status=%d', [
+      Missing and 1, (Missing and 2) div 2, Status]));
+  if Status = 10 then Missing := Missing or 4
+  else if Status <> 0 then
+    Result := '无法检查 Windows App Runtime。请确认 Windows PowerShell 和 AppX 服务可用后重试。';
+end;
+
+{ Only older self-contained installations have these files. Don't mix app hosts
+  or re-download runtimes that are already present and match our build. }
+function CheckBundled(const Folder: string): string;
+var
+  List: TArrayOfString;
+  Index: Integer;
+  Path, FileName: string;
+begin
+  Result := '本目录的自带运行时与当前版本不匹配。请在原程序中选择「检查更新」，或选择空目录安装。';
+  Path := ExpandConstant('{tmp}\bundled-runtime.txt');
+  if not FileExists(Path) then ExtractTemporaryFile('bundled-runtime.txt');
+  if not LoadStringsFromFile(Path, List) or (GetArrayLength(List) = 0) then Exit;
+  for Index := 0 to GetArrayLength(List) - 1 do begin
+    FileName := Folder + Copy(List[Index], 66, MaxInt);
+    if not FileExists(FileName) or
+       (CompareText(GetSHA256OfFile(FileName), Copy(List[Index], 1, 64)) <> 0) then begin
+      Log('Cannot reuse bundled file: ' + FileName);
+      Exit;
+    end;
+  end;
+  Log('Reusing verified application-local runtime files.');
+  Result := '';
+end;
+
+function CheckRuntimes(const Folder: string; var Bundled: Boolean; var Missing: Integer): string;
+begin
+  Missing := 0;
+  Bundled := FileExists(Folder + 'coreclr.dll') or FileExists(Folder + 'hostfxr.dll') or
+             FileExists(Folder + 'hostpolicy.dll') or FileExists(Folder + 'Microsoft.WindowsAppRuntime.dll') or
+             FileExists(Folder + 'Microsoft.UI.Xaml.dll');
+  if Bundled then Result := CheckBundled(Folder)
+  else Result := MissingRuntimes(Missing);
+end;
+
+{ InitializeSetup returns False after this read-only check, before AppMutex
+  and before Inno creates or changes the installation directory. }
+procedure ProbeRuntimes;
+var
+  Folder, Failure: string;
+  Bundled: Boolean;
+  Missing: Integer;
+begin
+  try
+    Folder := ExpandConstant('{param:DIR|}');
+    if Folder = '' then Failure := '请指定安装目录。'
+    else Failure := CheckRuntimes(AddBackslash(Folder), Bundled, Missing);
+    if Failure = '' then ReportState('ready|' + IntToStr(Missing))
+    else ReportFailure(Failure);
+  except
+    ReportFailure('无法检查运行组件。' + GetExceptionMessage);
+  end;
+end;
+
 function InstallRuntime(const Title, FileName, Hash, Args: string; var NeedsRestart: Boolean): string;
 var
   Path: string;
@@ -99,6 +237,7 @@ var
 begin
   Result := '';
   Path := ExpandConstant('{tmp}\') + FileName;
+  ReportState('runtime|' + Title);
   Progress.SetText('正在安装 ' + Title, '请在 Windows 提示时允许 Microsoft 安装所需组件。');
   Progress.SetProgress(0, 0);
   Progress.Show;
@@ -106,6 +245,10 @@ begin
     { Recheck immediately before launching, including when a retry reuses a download. }
     if CompareText(GetSHA256OfFile(Path), Hash) <> 0 then begin
       Result := Title + ' 文件校验失败，已停止安装。';
+      Exit;
+    end;
+    if CancelRequested then begin
+      Result := Cancelled;
       Exit;
     end;
     if not Exec(Path, Args, ExpandConstant('{tmp}'), SW_HIDE, ewWaitUntilTerminated, Code) then
@@ -125,22 +268,27 @@ begin
   end;
 end;
 
-function EnsureRuntimes(var NeedsRestart: Boolean): string;
+function EnsureRuntimes(Missing: Integer; var NeedsRestart: Boolean): string;
 var
   NeedVC, NeedDesktop, NeedApp: Boolean;
-  Status: Integer;
+  Approved: Integer;
 begin
   Result := '';
-  NeedVC := not HasVCRuntime;
-  NeedDesktop := not HasDesktopRuntime;
-  Status := AppRuntimeStatus;
-  Log(Format('Runtime check: VC missing=%d, .NET missing=%d, Windows App Runtime status=%d', [Ord(NeedVC), Ord(NeedDesktop), Status]));
-  if (Status <> 0) and (Status <> 10) then begin
-    Result := '无法检查 Windows App Runtime。请确认 Windows PowerShell 和 AppX 服务可用后重试。';
+  if Missing = 0 then Exit;
+  if WizardInstall then begin
+    Approved := StrToIntDef(GetEnv('FLUENTSNAP_APPROVED'), -1);
+    if (Approved < 0) or (Approved > 7) or ((Missing and Approved) <> Missing) then begin
+      Result := '所需运行库已变化，请返回并重新检查。';
+      Exit;
+    end;
+  end;
+  if CancelRequested then begin
+    Result := Cancelled;
     Exit;
   end;
-  NeedApp := Status = 10;
-  if not NeedVC and not NeedDesktop and not NeedApp then Exit;
+  NeedVC := (Missing and 1) <> 0;
+  NeedDesktop := (Missing and 2) <> 0;
+  NeedApp := (Missing and 4) <> 0;
 
   { Finish verifying every requested download before changing the machine. }
   Downloads.Clear;
@@ -152,8 +300,8 @@ begin
     try
       Downloads.Download;
     except
-      if Downloads.AbortedByUser then
-        Result := '已取消下载。'
+      if Downloads.AbortedByUser or CancelRequested then
+        Result := Cancelled
       else
         Result := '无法下载或校验 ' + Downloads.LastBaseNameOrUrl + '。请检查网络后重试。' + #13#10 +
                   GetExceptionMessage;
@@ -161,6 +309,10 @@ begin
     end;
   finally
     Downloads.Hide;
+  end;
+  if CancelRequested then begin
+    Result := Cancelled;
+    Exit;
   end;
 
   if NeedVC then begin

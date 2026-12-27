@@ -23,24 +23,35 @@ internal static class PinChrome
     }
 
     internal static void Paint(Graphics target, Rectangle clip, Bitmap image, Size client, bool pinned,
-        Rectangle bar, PinAction hovered, float scale, string? notice, int opacityPercent)
+        Rectangle bar, PinAction hovered, float scale, string? notice, int opacityPercent, int corner = 0)
     {
         foreach (var band in Bands(Rectangle.Intersect(clip, new Rectangle(Point.Empty, client))))
         {
             // Allocate translates client coordinates to the buffer's origin.
             using var buffer = BufferedGraphicsManager.Current.Allocate(target, band);
-            Draw(buffer.Graphics, image, client, pinned, bar, hovered, scale, notice, opacityPercent);
+            Draw(buffer.Graphics, image, client, pinned, bar, hovered, scale, notice, opacityPercent, corner);
             buffer.Render();
         }
     }
 
     public static void Draw(Graphics g, Bitmap image, Size client, bool pinned, Rectangle bar,
-        PinAction hovered, float scale, string? notice, int opacityPercent = 100)
+        PinAction hovered, float scale, string? notice, int opacityPercent = 100, int corner = 0)
     {
         var content = new Rectangle(1, 1, client.Width - 2, client.Height - 2);
         if (content.Width < 1 || content.Height < 1) return;
+        using var outline = new Pen(pinned ? Color.FromArgb(26, 119, 213) : Color.FromArgb(98, 113, 132));
         if (Image.IsAlphaPixelFormat(image.PixelFormat) || content.Size != image.Size)
             g.FillRectangle(Brushes.White, content);
+        if (corner > 0)
+        {
+            // The window region clips the outside. Composite antialiased pixels
+            // over the outline instead of leaving white wedges on dark windows.
+            using var border = new SolidBrush(outline.Color);
+            g.FillRectangle(border, 0, 0, corner, corner);
+            g.FillRectangle(border, client.Width - corner, 0, corner, corner);
+            g.FillRectangle(border, 0, client.Height - corner, corner, corner);
+            g.FillRectangle(border, client.Width - corner, client.Height - corner, corner, corner);
+        }
         if (content.Size == image.Size)
             g.DrawImageUnscaled(image, 1, 1);
         else
@@ -52,7 +63,6 @@ internal static class PinChrome
             g.DrawImage(image, content, 0, 0, image.Width, image.Height, GraphicsUnit.Pixel);
             g.Restore(state);
         }
-        using var outline = new Pen(pinned ? Color.FromArgb(26, 119, 213) : Color.FromArgb(98, 113, 132));
         g.DrawRectangle(outline, 0, 0, client.Width - 1, client.Height - 1);
         DrawBar(g, bar, hovered, pinned, opacityPercent);
         notice ??= hovered switch

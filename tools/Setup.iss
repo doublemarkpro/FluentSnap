@@ -89,28 +89,10 @@ begin
   Result := Bundled;
 end;
 
-{ Only older self-contained installations have these files. Don't mix app hosts
-  or re-download runtimes that are already present and match our build. }
-function CheckBundled(const Folder: string): string;
-var
-  List: TArrayOfString;
-  Index: Integer;
-  Path, FileName: string;
+function InitializeSetup: Boolean;
 begin
-  Result := '本目录的自带运行时与当前版本不匹配。请在原程序中选择「检查更新」，或选择空目录安装。';
-  Path := ExpandConstant('{tmp}\bundled-runtime.txt');
-  if not FileExists(Path) then ExtractTemporaryFile('bundled-runtime.txt');
-  if not LoadStringsFromFile(Path, List) or (GetArrayLength(List) = 0) then Exit;
-  for Index := 0 to GetArrayLength(List) - 1 do begin
-    FileName := Folder + Copy(List[Index], 66, MaxInt);
-    if not FileExists(FileName) or
-       (CompareText(GetSHA256OfFile(FileName), Copy(List[Index], 1, 64)) <> 0) then begin
-      Log('Cannot reuse bundled file: ' + FileName);
-      Exit;
-    end;
-  end;
-  Log('Reusing verified application-local runtime files.');
-  Result := '';
+  Result := GetEnv('FLUENTSNAP_WIZARD') <> 'probe';
+  if not Result then ProbeRuntimes;
 end;
 
 function CheckDestination: string;
@@ -137,23 +119,23 @@ end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): string;
 var
-  Folder: string;
+  Missing: Integer;
 begin
   Result := CheckDestination;
-  if Result <> '' then Exit;
-  Folder := AddBackslash(ExpandConstant('{app}'));
-  Bundled := FileExists(Folder + 'coreclr.dll') or FileExists(Folder + 'hostfxr.dll') or
-             FileExists(Folder + 'hostpolicy.dll') or FileExists(Folder + 'Microsoft.WindowsAppRuntime.dll') or
-             FileExists(Folder + 'Microsoft.UI.Xaml.dll');
-  try
-    if Bundled then Result := CheckBundled(Folder)
-    else Result := EnsureRuntimes(NeedsRestart);
-  except
-    Result := '无法准备运行组件。' + GetExceptionMessage;
+  if Result = '' then begin
+    try
+      Result := CheckRuntimes(AddBackslash(ExpandConstant('{app}')), Bundled, Missing);
+      if Result = '' then Result := EnsureRuntimes(Missing, NeedsRestart);
+    except
+      Result := '无法准备运行组件。' + GetExceptionMessage;
+    end;
+    { A user can reopen the app during a long download. }
+    if Result = '' then Result := CheckDestination;
   end;
-  { A user can reopen the app during a long download. }
-  if Result = '' then Result := CheckDestination;
-  if Result <> '' then Log(Result);
+  if Result <> '' then begin
+    Log(Result);
+    ReportFailure(Result);
+  end;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

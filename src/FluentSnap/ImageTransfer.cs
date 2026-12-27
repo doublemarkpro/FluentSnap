@@ -11,6 +11,8 @@ namespace FluentSnap;
 
 internal static class ImageTransfer
 {
+    private const string PngFormat = "PNG";
+
     [DllImport("user32.dll")]
     private static extern uint GetClipboardSequenceNumber();
     public static uint ClipboardSequence => GetClipboardSequenceNumber();
@@ -30,7 +32,7 @@ internal static class ImageTransfer
             if ((long)source.Width * source.Height > 80_000_000)
                 throw new InvalidDataException("图片超过 8000 万像素，请先缩小图片。");
             // Detach from the input file so it is not locked while annotating.
-            return new Bitmap(source);
+            return Detach(source);
         });
     }
 
@@ -64,6 +66,10 @@ internal static class ImageTransfer
         await stream.FlushAsync();
         buffer.Seek(0);
         var package = new DataPackage();
+        // Native bitmap conversion can flatten the transparent corners of a window.
+        // Offer PNG first. CloneStream shares its bytes but gives each format its own cursor.
+        if (Image.IsAlphaPixelFormat(bitmap.PixelFormat))
+            package.SetData(PngFormat, buffer.CloneStream());
         package.SetBitmap(RandomAccessStreamReference.CreateFromStream(buffer));
         return package;
     }
@@ -84,37 +90,82 @@ internal static class ImageTransfer
         {
             // A hotkey capture may complete while another app is in the foreground.
         }
-        using var png = new MemoryStream();
+        buffer.Seek(0);
+        using var png = new MemoryStream(checked((int)buffer.Size));
         using (var input = buffer.AsStreamForRead()) await input.CopyToAsync(png);
+        Forms.Clipboard.SetDataObject(CreateLegacyImagePackage(bitmap, png), true, 4, 60);
+    }
+
+    internal static Forms.DataObject CreateLegacyImagePackage(Bitmap bitmap, MemoryStream png)
+    {
         png.Position = 0;
         var data = new Forms.DataObject();
+        data.SetData(PngFormat, false, png);
         data.SetImage(bitmap);
-        data.SetData("PNG", false, png);
-        Forms.Clipboard.SetDataObject(data, true, 4, 60);
+        return data;
+    }
+
+    // A draw-to-copy round trip would premultiply and round semi-transparent edge colors.
+    private static Bitmap Detach(Bitmap source) =>
+        source.Clone(new Rectangle(Point.Empty, source.Size), PixelFormat.Format32bppArgb);
+
+    private static Bitmap Decode(Stream stream)
+    {
+        stream.Position = 0;
+        using var source = new Bitmap(stream);
+        if ((long)source.Width * source.Height > 80_000_000)
+            throw new InvalidDataException("图片过大，请先缩小图片。");
+        return Detach(source);
+    }
+
+    private static bool CanTryNextFormat(Exception ex) =>
+        ex is ExternalException or UnauthorizedAccessException or InvalidOperationException
+            or ArgumentException or IOException or NotSupportedException;
+
+    internal static async Task<Bitmap?> ReadImagePackageAsync(DataPackageView view)
+    {
+        if (view.Contains(PngFormat))
+        {
+            try
+            {
+                using var png = await view.GetDataAsync(PngFormat) as IRandomAccessStream;
+                if (png != null)
+                {
+                    using var stream = png.AsStreamForRead();
+                    return await Task.Run(() => Decode(stream));
+                }
+            }
+            catch (Exception ex) when (CanTryNextFormat(ex))
+            {
+                // A third-party PNG entry may be unavailable or malformed.
+            }
+        }
+        if (!view.Contains(StandardDataFormats.Bitmap)) return null;
+        var reference = await view.GetBitmapAsync();
+        using var data = await reference.OpenReadAsync();
+        using var bitmap = data.AsStreamForRead();
+        return await Task.Run(() => Decode(bitmap));
     }
 
     public static async Task<Bitmap?> ReadClipboardAsync()
     {
         try
         {
-            var view = Clipboard.GetContent();
-            if (view.Contains(StandardDataFormats.Bitmap))
-            {
-                var reference = await view.GetBitmapAsync();
-                using var data = await reference.OpenReadAsync();
-                using var stream = data.AsStreamForRead();
-                return await Task.Run(() =>
-                {
-                    using var source = new Bitmap(stream);
-                    if ((long)source.Width * source.Height > 80_000_000)
-                        throw new InvalidDataException("图片过大，请先缩小图片。");
-                    return new Bitmap(source);
-                });
-            }
+            var image = await ReadImagePackageAsync(Clipboard.GetContent());
+            if (image != null) return image;
         }
-        catch (Exception ex) when (ex is ExternalException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
+        catch (Exception ex) when (CanTryNextFormat(ex))
         {
-            // Also support native DIB data and the clipboard shortcut while in the tray.
+            // A clipboard hotkey in the tray can lack WinRT foreground access.
+        }
+        try
+        {
+            if (Forms.Clipboard.TryGetData<MemoryStream>(PngFormat, out var png))
+                using (png) return await Task.Run(() => Decode(png));
+        }
+        catch (Exception ex) when (CanTryNextFormat(ex))
+        {
+            // Native bitmap remains available if PNG is unsupported.
         }
         using var legacy = Forms.Clipboard.GetImage();
         return legacy == null ? null : new Bitmap(legacy);

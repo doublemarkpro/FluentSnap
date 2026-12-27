@@ -1,4 +1,5 @@
 using System.Drawing;
+using FluentSnap.Capture;
 using FluentSnap.Pinning;
 
 internal static class PinTests
@@ -10,6 +11,8 @@ internal static class PinTests
         ZoomKeepsPixelUnderCursor();
         ZoomHasSafeLimits();
         HoverControlsFollowDpi();
+        RoundedPinsFollowZoom();
+        RoundedOutlinePreservesAlpha();
     }
 
     private static void Check(bool ok, string message)
@@ -84,5 +87,52 @@ internal static class PinTests
         Check(preview.GetPixel(1, 1).ToArgb() == Color.DarkOrchid.ToArgb(), "Border covered the first pixel");
         Check(original.GetPixel(original.Width - 24, 20).A == 0, "Hover controls modified the source image");
         Console.WriteLine($"PASS {nameof(HoverControlsFollowDpi)}");
+    }
+
+    private static void RoundedPinsFollowZoom()
+    {
+        using var image = new Bitmap(127, 103);
+        Check(PinLayout.CornerRadius(image) == 0, "Blank transparent image detected as rounded");
+        for (int radius = 4; radius <= 48; radius++)
+        {
+            using (var canvas = Graphics.FromImage(image)) canvas.Clear(Color.Black);
+            Check(PinLayout.CornerRadius(image) == 0, "Opaque pin detected as rounded");
+            WindowCorners.Apply(image, radius);
+            Check(PinLayout.CornerRadius(image) == radius, $"Incorrect radius for a {radius}px window");
+            foreach (double zoom in new[] { 0.5, 1, 2.5 })
+            {
+                var client = new Size((int)Math.Round(image.Width * zoom) + 2, (int)Math.Round(image.Height * zoom) + 2);
+                var shape = PinLayout.RoundedRegion(client, image.Size, radius);
+                using var region = shape.Clip;
+                Check(Math.Abs(shape.Corner - (radius * zoom + 1)) <= 1, "Outline lost its scale");
+                Check(!region.IsVisible(0, 0) && !region.IsVisible(client.Width - 1, client.Height - 1) &&
+                    !region.IsVisible(0, client.Height - 1) && !region.IsVisible(client.Width - 1, 0),
+                    $"Rectangular corner visible on {radius}px pin at {zoom}x");
+                Check(region.IsVisible(client.Width / 2, 0) && region.IsVisible(0, client.Height / 2),
+                    "Pin border outside its window region");
+            }
+            image.SetPixel(image.Width - 1, 0, Color.Black);
+            Check(PinLayout.CornerRadius(image) == 0, "Unrelated PNG transparency changed the window shape");
+        }
+        Console.WriteLine($"PASS {nameof(RoundedPinsFollowZoom)}");
+    }
+
+    private static void RoundedOutlinePreservesAlpha()
+    {
+        using var image = new Bitmap(120, 80);
+        using (var canvas = Graphics.FromImage(image)) canvas.Clear(Color.Black);
+        WindowCorners.Apply(image, 8);
+        var edge = image.GetPixel(2, 2);
+        using var preview = new Bitmap(122, 82);
+        using var graphics = Graphics.FromImage(preview);
+        var shape = PinLayout.RoundedRegion(preview.Size, image.Size, PinLayout.CornerRadius(image));
+        using var region = shape.Clip;
+        graphics.SetClip(region, System.Drawing.Drawing2D.CombineMode.Replace);
+        PinChrome.Draw(graphics, image, preview.Size, true, Rectangle.Empty, PinAction.None, 1, null, 100, shape.Corner);
+        Check(preview.GetPixel(0, 0).A == 0 && preview.GetPixel(3, 3) is { A: 255, R: < 30 },
+            "White fringe outside a dark window");
+        Check(image.GetPixel(0, 0).A == 0 && image.GetPixel(2, 2) == edge && edge.A is > 0 and < 255,
+            "Pin frame was baked into the exported image");
+        Console.WriteLine($"PASS {nameof(RoundedOutlinePreservesAlpha)}");
     }
 }

@@ -11,7 +11,8 @@ internal sealed class SelectionToolbar
     internal sealed record Button(string Key, string Hint, RectangleF Bounds, int Index = -1);
     private static readonly (string Key, string Hint)[] Commands =
     [
-        ("Move", "方向键移动 · Ctrl 调左上 · Shift 调右下"), ("Rectangle", "矩形"), ("Ellipse", "椭圆"),
+        ("Move", "方向键移动 · Ctrl 调左上 · Shift 调右下"), ("Corners", "透明圆角  R"),
+        ("Rectangle", "矩形"), ("Ellipse", "椭圆"),
         ("Arrow", "箭头"), ("Pen", "画笔"), ("Mosaic", "马赛克"), ("Cover", "纯色遮盖"), ("Text", "文字"),
         ("Undo", "撤销  Ctrl+Z"), ("Redo", "重做  Ctrl+Y"),
         ("Ocr", "提取文字  Ctrl+T"), ("Scroll", "滚动长截图  Ctrl+L"),
@@ -65,7 +66,13 @@ internal sealed class SelectionToolbar
                 x += Separator * u;
             }
             float cellWidth = WidthOf(key) * u;
-            var tip = key == "Scroll" && !CanScroll(area) ? "请框选较大的可滚动内容区域" : hint;
+            var tip = key switch
+            {
+                "Scroll" when !CanScroll(area) => "请框选较大的可滚动内容区域",
+                "Corners" when !session.CanRound => "选区过小，无法使用圆角",
+                "Corners" when session.CornerRadius > 0 => "恢复直角  R",
+                _ => hint
+            };
             _buttons.Add(new(key, tip, new(x, top + Pad * u, cellWidth, ButtonSize * u)));
             x += cellWidth;
         }
@@ -143,7 +150,8 @@ internal sealed class SelectionToolbar
     internal static bool CanScroll(Rectangle r) => ScrollStitcher.Supports(r.Size);
 
     internal static bool Enabled(Button b, SelectionSession s) =>
-        b.Key switch { "Undo" => s.CanUndo, "Redo" => s.CanRedo, "Scroll" => CanScroll(s.Area), _ => true };
+        b.Key switch { "Undo" => s.CanUndo, "Redo" => s.CanRedo, "Scroll" => CanScroll(s.Area),
+            "Corners" => s.CanRound, _ => true };
 
     internal static void Apply(Button button, SelectionSession s)
     {
@@ -152,6 +160,7 @@ internal sealed class SelectionToolbar
             case "Undo": s.Undo(); break;
             case "Redo": s.Redo(); break;
             case "Move": s.Tool = null; break;
+            case "Corners": s.ToggleCorners(); break;
             case "Color": s.ColorIndex = button.Index; break;
             case "Width": s.WidthIndex = button.Index; break;
             default:
@@ -196,7 +205,8 @@ internal sealed class SelectionToolbar
         float x = r.Left + r.Width / 2, y = r.Top + r.Height / 2;
         var key = button.Key;
         bool enabled = Enabled(button, s);
-        bool active = key == (s.Tool?.ToString() ?? "Move") || (key == "Width" && button.Index == s.WidthIndex);
+        bool active = key == (s.Tool?.ToString() ?? "Move") || (key == "Width" && button.Index == s.WidthIndex)
+            || (key == "Corners" && s.CornerRadius > 0);
         var ink = !enabled ? Color.FromArgb(169, 178, 192) : active ? Blue : Dark;
         if (hover && key == "Cancel") ink = Color.Firebrick;
         if (key == "Done" || active || (hover && enabled))

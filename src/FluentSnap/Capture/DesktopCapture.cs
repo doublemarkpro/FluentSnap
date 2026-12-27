@@ -6,7 +6,8 @@ namespace FluentSnap.Capture;
 
 internal enum CaptureMode { Region, Window, FullScreen }
 internal enum CaptureAction { Edit, Copy, Pin, Save, Ocr, Scroll }
-internal sealed record CaptureResult(Bitmap Image, Rectangle ScreenBounds, CaptureAction Action, Mark[]? Marks = null);
+internal sealed record CaptureResult(Bitmap Image, Rectangle ScreenBounds, CaptureAction Action, Mark[]? Marks = null,
+    int CornerRadius = 0);
 
 internal static class DesktopCapture
 {
@@ -50,9 +51,10 @@ internal static class DesktopCapture
             // selection must remain available if window enumeration is unavailable.
             List<Rectangle> windows;
             var handles = new List<nint>();
-            try { windows = NativeDesktop.ListWindows(desktop, handles); }
+            var squareWindows = new HashSet<Rectangle>();
+            try { windows = NativeDesktop.ListWindows(desktop, handles, squareWindows); }
             catch (System.ComponentModel.Win32Exception) when (mode == CaptureMode.Region) { windows = []; }
-            using var overlay = new SelectionOverlay(frame, desktop, windows, mode == CaptureMode.Window);
+            using var overlay = new SelectionOverlay(frame, desktop, windows, mode == CaptureMode.Window, squareWindows);
             Run(overlay);
             selection = overlay.Result;
             if (selection is { Action: CaptureAction.Scroll })

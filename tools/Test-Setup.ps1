@@ -93,7 +93,13 @@ class Stub {
         throw 'Unexpected dependency code. Check that every probe and URL is isolated.'
     }
     $utf8 = [Text.UTF8Encoding]::new($true)
+    # Trace even the brief intermediate download and installation updates in local tests.
+    $pascal = $pascal.Replace('Path := ExpandConstant(''{src}\wizard.state'');',
+        'Log(''Wizard state: '' + State); Path := ExpandConstant(''{src}\wizard.state'');')
     [IO.File]::WriteAllText((Join-Path $work 'Runtimes.iss'), $pascal, $utf8)
+    $emptyHash = (Get-FileHash -InputStream ([IO.Stream]::Null) -Algorithm SHA256).Hash
+    [IO.File]::WriteAllLines((Join-Path $work 'bundled-runtime.txt'),
+        [string[]]@("$emptyHash coreclr.dll", "$emptyHash hostfxr.dll"), $utf8)
     $scriptFile = Join-Path $work 'Harness.iss'
     [IO.File]::WriteAllText($scriptFile, @'
 [Setup]
@@ -111,18 +117,33 @@ DisableWelcomePage=yes
 DisableReadyPage=yes
 DisableFinishedPage=yes
 
+[Files]
+Source: "bundled-runtime.txt"; Flags: dontcopy
+Source: "Harness.iss"; DestDir: "{tmp}"; Flags: ignoreversion
+
 [Code]
 #include "Runtimes.iss"
 
 function InitializeSetup: Boolean;
 begin
   Result := WizardSilent and (GetEnv('FLUENTSNAP_SETUP_QA') <> '');
+  if Result and (GetEnv('FLUENTSNAP_WIZARD') = 'probe') then begin
+    Result := False;
+    ProbeRuntimes;
+  end;
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): string;
+var
+  Missing: Integer;
+  Bundled: Boolean;
 begin
-  Result := EnsureRuntimes(NeedsRestart);
-  if Result <> '' then Log('QA failure: ' + Result);
+  Result := CheckRuntimes(AddBackslash(GetEnv('FLUENTSNAP_SETUP_QA')), Bundled, Missing);
+  if Result = '' then Result := EnsureRuntimes(Missing, NeedsRestart);
+  if Result <> '' then begin
+    Log('QA failure: ' + Result);
+    ReportFailure(Result);
+  end;
 end;
 
 procedure CurStepChanged(Step: TSetupStep);
@@ -135,7 +156,7 @@ end;
 }
 
 # A private loopback socket needs no HTTP.sys registration or administrator rights.
-function Send-TestResponse([string] $Corrupt) {
+function Send-TestResponse([string] $Corrupt, [string] $CancelFile) {
     $client = $listener.AcceptTcpClient()
     try {
         $client.ReceiveTimeout = $client.SendTimeout = 5000
@@ -157,6 +178,7 @@ function Send-TestResponse([string] $Corrupt) {
         $headerBytes = [Text.Encoding]::ASCII.GetBytes($header)
         $stream.Write($headerBytes, 0, $headerBytes.Length)
         if ($method -eq 'GET') {
+            if ($CancelFile) { [IO.File]::WriteAllText($CancelFile, '') }
             $stream.Write($bytes, 0, $bytes.Length)
             $kind
         }
@@ -165,18 +187,26 @@ function Send-TestResponse([string] $Corrupt) {
 }
 
 function Test-RuntimeCase([string] $Case, [string[]] $State, [string[]] $Requests, [string[]] $Calls,
-                          [string] $Failure = '', [string] $Corrupt = '') {
+                          [string] $Failure = '', [string] $Corrupt = '', [string] $Mode = '',
+                          [string] $ExpectedState = '', [int] $Approved = 7, [switch] $CancelDownload) {
     $dir = Join-Path $work $Case
     [void][IO.Directory]::CreateDirectory($dir)
     foreach ($marker in $State) { [IO.File]::WriteAllText((Join-Path $dir $marker), '') }
     $log = Join-Path $dir 'inno.log'
-    $start = [Diagnostics.ProcessStartInfo]::new((Join-Path $work 'Harness.exe'))
+    $program = Join-Path $work 'Harness.exe'
+    if ($Mode) {
+        $program = (Copy-Item -LiteralPath $program -Destination $dir -PassThru).FullName
+    }
+    $start = [Diagnostics.ProcessStartInfo]::new($program)
     $start.UseShellExecute = $false
     $start.CreateNoWindow = $true
     $start.WindowStyle = 'Hidden'
     $start.WorkingDirectory = $dir
     $start.Environment['FLUENTSNAP_SETUP_QA'] = $dir
-    foreach ($arg in '/SP-', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$log") {
+    $start.Environment['FLUENTSNAP_WIZARD'] = $Mode
+    $start.Environment['FLUENTSNAP_APPROVED'] = [string]$Approved
+    $cancelFile = if ($CancelDownload) { Join-Path $dir 'wizard.cancel' }
+    foreach ($arg in '/SP-', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$log", "/DIR=$dir") {
         $start.ArgumentList.Add($arg)
     }
     $downloads = @()
@@ -185,7 +215,7 @@ function Test-RuntimeCase([string] $Case, [string[]] $State, [string[]] $Request
     try {
         while (!$process.WaitForExit(20)) {
             if ($clock.Elapsed.TotalSeconds -gt 45) { throw "$Case timed out" }
-            if ($listener.Pending()) { $downloads += @(Send-TestResponse $Corrupt) }
+            if ($listener.Pending()) { $downloads += @(Send-TestResponse $Corrupt $cancelFile) }
         }
         $exitCode = $process.ExitCode
     }
@@ -198,7 +228,18 @@ function Test-RuntimeCase([string] $Case, [string[]] $State, [string[]] $Request
     $actual = if ([IO.File]::Exists($callsLog)) { [IO.File]::ReadAllLines($callsLog) }
     $expected = foreach ($kind in $Calls) { $kind + ':' + $commands[$kind] }
     $trace = Get-Content -LiteralPath $log -Raw
-    if (($exitCode -eq 0) -ne (!$Failure) -or $finished -ne (!$Failure) -or
+    $success = !$Failure -and $Mode -ne 'probe'
+    if ($Mode) {
+        $stateText = [IO.File]::ReadAllText((Join-Path $dir 'wizard.state'))
+        if ($stateText -notmatch "^$ExpectedState$" -or ($Mode -eq 'probe' -and $exitCode -ne 1)) {
+            throw "$Case failed (exit $exitCode, wizard state $stateText). $trace"
+        }
+        if ($success -and $Calls -and ($trace -notmatch 'Wizard state: download\|VC_redist\.x64\.exe\|\d+\|\d+' -or
+            $trace -notmatch 'Wizard state: runtime\|Microsoft Visual C\+\+')) {
+            throw "$Case was missing progress updates. $trace"
+        }
+    }
+    if (($exitCode -eq 0) -ne $success -or $finished -ne $success -or
         ($Failure -and $trace -notmatch "QA failure: .*$Failure") -or
         ($downloads -join ',') -cne ($Requests -join ',') -or ($actual -join ',') -cne ($expected -join ',')) {
         throw "$Case failed (exit $exitCode, complete $finished, downloads $downloads, calls $actual). $trace"
@@ -220,6 +261,7 @@ try {
         }
         $case = if ($mask) { 'Missing-' + ($missing -join '-') } else { 'Present' }
         Test-RuntimeCase $case $ready $missing $missing
+        Test-RuntimeCase "Probe $mask 中文" $ready @() @() -Mode probe -ExpectedState "ready\|$mask"
     }
     for ($i = 0; $i -lt $kinds.Count; $i++) {
         $kind = $kinds[$i]
@@ -232,6 +274,12 @@ try {
     Test-RuntimeCase DetectionError 'AppRuntime.error' @() @() '无法检查'
     Test-RuntimeCase AdminCancelled 'VC.cancel' $kinds 'VC' '取消'
     Test-RuntimeCase RestartNeeded 'Desktop.restart' $kinds @('VC', 'Desktop') '重启'
+    Test-RuntimeCase ProbeError 'AppRuntime.error' @() @() -Mode probe -ExpectedState 'error\|无法检查.*'
+    Test-RuntimeCase ProbeBundled @('coreclr.dll','hostfxr.dll') @() @() -Mode probe -ExpectedState 'ready\|0'
+    Test-RuntimeCase ProbeMismatch 'coreclr.dll' @() @() -Mode probe -ExpectedState 'error\|.*不匹配.*'
+    Test-RuntimeCase WizardInstall @() $kinds $kinds -Mode install -ExpectedState 'copy\|100'
+    Test-RuntimeCase WizardMismatch @() @() @() '已变化' -Mode install -Approved 3 -ExpectedState 'error\|.*已变化.*'
+    Test-RuntimeCase WizardCancel @() 'VC' @() '取消' -Mode install -CancelDownload -ExpectedState 'cancel'
 }
 finally {
     $listener.Stop()

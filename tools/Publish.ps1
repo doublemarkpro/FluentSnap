@@ -60,7 +60,11 @@ function New-ReleaseSetup([string] $Compiler, [string] $Directory, [string] $Rel
     # Reuse an existing offline installation only when every runtime-only file
     # matches this release. Setup embeds two builds of FluentSnap.*, not two runtimes.
     $shared = @{}
-    foreach ($file in $Packages[0].files) { $shared[$file.name] = $file.sha256 }
+    $bytes = 0L
+    foreach ($file in $Packages[0].files) {
+        $shared[$file.name] = $file.sha256
+        $bytes += $file.size
+    }
     $inventory = foreach ($file in $Packages[1].files) {
         if ($shared.ContainsKey($file.name)) {
             if ($shared[$file.name] -ne $file.sha256 -and $file.name -notmatch '^FluentSnap\.[^/]+$') {
@@ -85,14 +89,23 @@ function New-ReleaseSetup([string] $Compiler, [string] $Directory, [string] $Rel
     if ((Get-FileHash -LiteralPath $messages -Algorithm SHA256).Hash -ne '7D544B9BB1D142CFA11F2E5D3CC8ABE2E55F8E066C5124E3772675AA236E1278') {
         throw '安装向导语言文件校验失败。'
     }
-    & $Compiler '/Q' "/DAppVersion=$Release" "/DSourceDir=$source" "/DBundledDir=$bundled" "/DCatalog=$catalog" "/DChineseMessages=$messages" "/O$Directory" $setupScript | Out-Host
-    if ($LASTEXITCODE -ne 0) { throw "安装包编译失败，退出码 $LASTEXITCODE。" }
     $output = Join-Path $Directory $setupName
+    $work = [IO.Directory]::CreateDirectory((Join-Path $Directory ('setup-' + [guid]::NewGuid().ToString('N'))))
+    $engine = Join-Path $work.FullName $setupName
+    try {
+        & $Compiler '/Q' "/DAppVersion=$Release" "/DSourceDir=$source" "/DBundledDir=$bundled" "/DCatalog=$catalog" "/DChineseMessages=$messages" "/O$($work.FullName)" $setupScript | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw "安装包编译失败，退出码 $LASTEXITCODE。" }
+        & "$PSScriptRoot/Build-Wizard.ps1" -Engine $engine -Output $output -Version $Release -InstalledBytes $bytes
+    }
+    finally {
+        [IO.File]::Delete($engine)
+        $work.Delete()
+    }
     if (-not [IO.File]::Exists($output) -or [IO.FileInfo]::new($output).Length -eq 0) {
         throw "未生成有效的 $setupName。"
     }
     $info = [Diagnostics.FileVersionInfo]::GetVersionInfo($output)
-    # Inno Setup pads the fixed-width version strings with spaces.
+    # Verify the final single-file wizard before writing release checksums.
     $actual = if ($info.ProductVersion) { $info.ProductVersion.Trim() } else { $info.FileVersion.Trim() }
     if ($actual -notin $Release, "$Release.0") {
         throw "安装程序版本应为 $Release，实际为「$actual」。"

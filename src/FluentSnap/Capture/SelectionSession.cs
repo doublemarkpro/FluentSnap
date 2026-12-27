@@ -9,7 +9,8 @@ internal enum Edge { None = 0, Left = 1, Right = 2, Top = 4, Bottom = 8 }
 
 // Frozen-frame coordinates keep marks attached to the pixels they cover, even
 // after resizing or nudging. Only the final crop converts to local coordinates.
-internal sealed class SelectionSession(Bitmap frame, List<Rectangle>? windows, bool windowOnly = false) : IDisposable
+internal sealed class SelectionSession(Bitmap frame, List<Rectangle>? windows, bool windowOnly = false,
+    IReadOnlySet<Rectangle>? squareWindows = null) : IDisposable
 {
     private readonly List<Mark> _marks = [];
     private readonly Stack<Mark> _redo = [];
@@ -20,6 +21,20 @@ internal sealed class SelectionSession(Bitmap frame, List<Rectangle>? windows, b
     private Bitmap? _composite;
     private Mark? _draft;
     private bool _marquee;
+    private Rectangle _snapped;
+    private int _detectedRadius;
+    private int? _overrideRadius;
+
+    private int DetectedRadius => !_marquee && Area == _snapped ? _detectedRadius : 0;
+    internal bool CanRound => Math.Min(Area.Width, Area.Height) >= WindowCorners.MinimumSide;
+    internal int CornerRadius => !CanRound ? 0 :
+        Math.Min(_overrideRadius ?? DetectedRadius, Math.Min(Area.Width, Area.Height) / 2 - 1);
+
+    internal void ToggleCorners()
+    {
+        if (!Ready || !CanRound || Dragging) return;
+        _overrideRadius = CornerRadius > 0 ? 0 : DetectedRadius > 0 ? null : WindowCorners.DefaultRadius(Scale);
+    }
 
     public Rectangle Area { get; private set; }
     public bool Ready { get; private set; }
@@ -82,6 +97,11 @@ internal sealed class SelectionSession(Bitmap frame, List<Rectangle>? windows, b
             if (windowOnly || _start == null)
             {
                 Area = SnapWindows && windows != null ? Selection.WindowAt(windows, p) : Rectangle.Empty;
+                if (Area != _snapped)
+                {
+                    _snapped = Area;
+                    _detectedRadius = squareWindows?.Contains(Area) == true ? 0 : WindowCorners.Detect(frame, Area, Scale);
+                }
                 return;
             }
             // A small shake during a click should still select the original window.
@@ -118,6 +138,8 @@ internal sealed class SelectionSession(Bitmap frame, List<Rectangle>? windows, b
         if (!Dragging) return null;
         Update(p);
         _start = null;
+        // A freehand drag can end on exactly the same bounds as a window.
+        if (_marquee) _snapped = Rectangle.Empty;
         _marquee = false;
         Ready = !Area.IsEmpty;
         Mark? added = null;
@@ -219,7 +241,12 @@ internal sealed class SelectionSession(Bitmap frame, List<Rectangle>? windows, b
     {
         if (!Ready || (_marks.Count == 0 && _draft == null)) return;
         var state = canvas.Save();
-        canvas.SetClip(Area, CombineMode.Intersect);
+        if (CornerRadius > 0)
+        {
+            using var outline = Selection.RoundedOutline(Area, CornerRadius);
+            canvas.SetClip(outline, CombineMode.Intersect);
+        }
+        else canvas.SetClip(Area, CombineMode.Intersect);
         if (Dragging && !Drawing)
         {
             // Keep existing marks visible while resizing without recomposing
@@ -251,11 +278,17 @@ internal sealed class SelectionSession(Bitmap frame, List<Rectangle>? windows, b
     {
         var bounds = Area;
         bounds.Offset(desktopOrigin);
-        if (action is CaptureAction.Edit or CaptureAction.Scroll)
+        // Scrolling needs unmasked, rectangular source frames for stitching.
+        int radius = action == CaptureAction.Scroll ? 0 : CornerRadius;
+        if (radius != 0 || action is CaptureAction.Edit or CaptureAction.Scroll)
         {
-            // Keep the original and the individual operations so Undo still works in the editor.
             var marks = _marks.Select(m => RelativeTo(m, Area)).ToArray();
-            return new CaptureResult(frame.Clone(Area, frame.PixelFormat), bounds, action, marks);
+            var source = WindowCorners.Crop(frame, Area, radius, DetectedRadius > 0);
+            if (action is CaptureAction.Edit or CaptureAction.Scroll)
+                return new CaptureResult(source, bounds, action, marks, radius);
+            if (marks.Length == 0) return new CaptureResult(source, bounds, action, CornerRadius: radius);
+            using (source)
+                return new CaptureResult(MarkRenderer.Render(source, marks, radius), bounds, action, CornerRadius: radius);
         }
         var result = Composite();
         _composite = null; // Ownership is transferred to the caller.
