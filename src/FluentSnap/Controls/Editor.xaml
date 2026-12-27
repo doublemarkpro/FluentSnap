@@ -1,0 +1,57 @@
+<UserControl
+    x:Class="FluentSnap.Controls.Editor"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid RowDefinitions="Auto,*">
+        <Grid Padding="10,9" ColumnDefinitions="Auto,*,Auto" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="2">
+                <Button Style="{StaticResource SubtleButtonStyle}" x:Name="UndoButton" Click="Undo_Click" Padding="0" Width="34" Height="34"
+                        ToolTipService.ToolTip="撤销 (Ctrl+Z)" AutomationProperties.Name="撤销"/>
+                <Button Style="{StaticResource SubtleButtonStyle}" x:Name="RedoButton" Click="Redo_Click" Padding="0" Width="34" Height="34"
+                        ToolTipService.ToolTip="重做 (Ctrl+Y)" AutomationProperties.Name="重做"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <StackPanel x:Name="Tools" Orientation="Horizontal" Spacing="2"/>
+                <Border Width="1" Height="20" Background="{ThemeResource DividerStrokeColorDefaultBrush}"/>
+                <Button x:Name="WeightButton" Style="{StaticResource SubtleButtonStyle}" Padding="0" Height="34" Width="34"
+                        ToolTipService.ToolTip="调整线宽、文字或马赛克大小" AutomationProperties.Name="调整粗细">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <Ellipse x:Name="WeightDot" Width="8" Height="8" Fill="{ThemeResource TextFillColorPrimaryBrush}"/>
+                        <FontIcon Glyph="&#xE70D;" FontSize="10"/>
+                    </StackPanel>
+                    <Button.Flyout>
+                        <Flyout>
+                            <StackPanel Width="185" Spacing="4">
+                                <TextBlock Text="线宽与文字大小" FontWeight="SemiBold"/>
+                                <Slider x:Name="StrokeSlider" Minimum="1" Maximum="7" Value="3" StepFrequency="1" TickFrequency="1"
+                                        ValueChanged="StrokeChanged" AutomationProperties.Name="线宽与文字大小"/>
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+                <StackPanel x:Name="Palette" Orientation="Horizontal" Spacing="1"/>
+            </StackPanel>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2">
+                <Button Style="{StaticResource SubtleButtonStyle}" x:Name="OcrButton" Width="34" Height="34" Padding="0"
+                        Click="Ocr_Click" ToolTipService.ToolTip="提取文字 (Ctrl+T)" AutomationProperties.Name="提取文字"/>
+                <Button Style="{StaticResource SubtleButtonStyle}" x:Name="Dismiss" Width="34" Height="34" Padding="0"
+                        Click="Dismiss_Click" ToolTipService.ToolTip="关闭当前图片" AutomationProperties.Name="关闭当前图片"/>
+            </StackPanel>
+        </Grid>
+        <Grid Grid.Row="1" Background="{ThemeResource LayerOnMicaBaseAltFillColorDefaultBrush}" Padding="16">
+            <ScrollViewer x:Name="PreviewScroll" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
+                          VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto" SizeChanged="LayoutChanged">
+            <Grid x:Name="Viewport">
+                <Image x:Name="Picture" Stretch="Fill" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       PointerPressed="BeginMark" PointerMoved="UpdateMark" PointerReleased="EndMark"
+                       PointerCanceled="CancelMark" PointerCaptureLost="CancelMark" />
+                <Canvas>
+                    <TextBox x:Name="TextInput" MaxLength="300" Padding="5,2" Visibility="Collapsed"
+                             PlaceholderText="输入文字，回车确认" AutomationProperties.Name="标注文字"
+                             KeyDown="TextKeyDown" LostFocus="TextLostFocus"/>
+                </Canvas>
+            </Grid>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</UserControl>

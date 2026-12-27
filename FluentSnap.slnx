@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/FluentSnap/FluentSnap.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/FluentSnap.Tests/FluentSnap.Tests.csproj" />
+  </Folder>
+</Solution>

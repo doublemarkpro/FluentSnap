@@ -1,0 +1,30 @@
+<ContentDialog
+    x:Class="FluentSnap.Controls.OcrDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Style="{StaticResource DefaultContentDialogStyle}" Language="zh-CN"
+    Title="提取文字" PrimaryButtonText="复制全文" IsPrimaryButtonEnabled="False"
+    CloseButtonText="关闭" PrimaryButtonClick="CopyText">
+    <StackPanel Width="408" Spacing="10">
+        <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="在此电脑上识别" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                       VerticalAlignment="Center"/>
+            <ComboBox Grid.Column="1" x:Name="LanguagePicker" MinWidth="130" MaxWidth="224"
+                      HorizontalAlignment="Right" AutomationProperties.Name="识别语言"/>
+            <TextBlock Grid.Column="1" x:Name="LanguageLabel" Visibility="Collapsed"
+                       VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+        </Grid>
+        <Grid>
+            <TextBox x:Name="Output" MinHeight="136" Height="218" TextWrapping="Wrap" AcceptsReturn="True"
+                     Padding="12,9" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False"
+                     ScrollViewer.VerticalScrollBarVisibility="Auto" AutomationProperties.Name="识别结果"
+                     TextChanged="TextEdited" IsReadOnly="True" FontSize="15"/>
+            <StackPanel x:Name="Activity" Spacing="10" VerticalAlignment="Center" HorizontalAlignment="Center">
+                <ProgressRing x:Name="Progress" IsActive="True" Width="28" Height="28"/>
+                <TextBlock Text="正在识别文字…" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+            </StackPanel>
+        </Grid>
+        <TextBlock x:Name="Message" FontSize="13" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+    </StackPanel>
+</ContentDialog>

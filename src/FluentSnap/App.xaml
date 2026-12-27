@@ -1,0 +1,24 @@
+<Application
+    x:Class="FluentSnap.App"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+            </ResourceDictionary.MergedDictionaries>
+            <SolidColorBrush x:Key="AccentButtonBackground" Color="#0067C0"/>
+            <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#005BAE"/>
+            <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#004F9A"/>
+            <SolidColorBrush x:Key="AccentButtonForeground" Color="White"/>
+            <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="White"/>
+            <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="White"/>
+            <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="#0067C0"/>
+            <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="#005BAE"/>
+            <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="#004F9A"/>
+            <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="White"/>
+            <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="White"/>
+            <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="White"/>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>
