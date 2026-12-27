@@ -1,4 +1,4 @@
-# FluentSnap 0.9.0
+# FluentSnap 0.10.0
 
 FluentSnap 是一款基于 WinUI 3 的轻量 Windows x64 截图工具，支持选区标注、桌面贴图、滚动长截图和离线文字识别。
 
@@ -8,7 +8,7 @@ FluentSnap 是一款基于 WinUI 3 的轻量 Windows x64 截图工具，支持�
 
 ## 下载与安装
 
-**[下载 FluentSnap-Setup-x64.exe](https://github.com/doublemarkpro/FluentSnap/releases/latest/download/FluentSnap-Setup-x64.exe)**　·　Windows x64　·　约 8 MiB
+**[下载 FluentSnap-Setup-x64.exe](https://github.com/doublemarkpro/FluentSnap/releases/latest/download/FluentSnap-Setup-x64.exe)**　·　Windows x64　·　约 8.4 MiB
 
 双击 Setup 开始安装。新版向导默认跟随 Windows 的应用主题，点击右上角的月亮或太阳可切换深浅色。安装位置、桌面快捷方式和开机自启动都在首页。再次运行时可在原目录更新或修复。
 
@@ -73,7 +73,15 @@ FluentSnap 是一款基于 WinUI 3 的轻量 Windows x64 截图工具，支持�
 
 ## 更新与校验
 
-- 从 0.5.0 起，在主窗口「…」或托盘右键菜单点「检查更新…」手动查询 [GitHub Releases](https://github.com/doublemarkpro/FluentSnap/releases)。更新或退出会关闭贴图，请先保存需要保留的图片。
+在主窗口「…」或托盘右键菜单选择 **「检查更新…」**。从 v0.10.0 起，更新窗口会跟随系统切换深浅色。发现新版本时，可以先看版本变化、下载量和「更新日志」，再决定是否下载。
+
+<p>
+  <img src="docs/images/update-light.png" width="49%" alt="浅色检查更新窗口，显示当前版本、新版本和增量包大小" />
+  <img src="docs/images/update-dark.png" width="49%" alt="深色检查更新窗口，提供更新日志、稍后和下载并重启操作" />
+</p>
+
+- 点击「下载并重启」后可查看[下载进度](docs/images/update-progress.png)。更新会重启 FluentSnap 并保留快捷键和托盘设置。重启会关闭贴图，请先保存需要保留的图片。
+- 网络连接失败时可点「重新检查」。若已是最新版本，窗口会显示[当前版本和检查时间](docs/images/update-current.png)。
 - 应用验证更新清单签名，并校验下载包和待安装文件的 SHA-256。优先使用匹配当前版本的增量包，不适用时回退到完整包。文件替换失败时会尝试回滚，若恢复不完整，请保留提示中的备份目录。
 - 手动安装只需要 Setup。用 PowerShell 执行 `Get-FileHash .\FluentSnap-Setup-x64.exe -Algorithm SHA256`，可与 [Release 正文](https://github.com/doublemarkpro/FluentSnap/releases/latest)中的校验值对照。附带的 `updates.json` 和 `updates.sig` 供客户端检查版本并验证签名，无需手动下载。
 
@@ -100,7 +108,7 @@ dotnet run --project src/FluentSnap -c Release
 发布者使用 PowerShell 7 和 Inno Setup 6.7.4 运行 [tools/Publish.ps1](tools/Publish.ps1)，将 `FLUENTSNAP_KEY` 设为仓库外签名私钥的路径。私钥由发布者单独保管。以下命令在空目录中生成 Setup、两种完整包、更新清单、签名和校验文件。可用 `-IsccPath` 指定 ISCC.exe 或用 `-SkipSetup` 跳过安装包。构建安装包时会下载并核验 [Inno Setup 简体中文语言文件](https://github.com/jrsoftware/issrc/blob/is-6_7_4/Files/Languages/Unofficial/ChineseSimplified.isl)。要生成增量包，请额外传入可信上版的 `-PreviousDirectory` 和 `-PreviousVersion`。
 
 ```powershell
-pwsh -File tools/Publish.ps1 -Version 0.9.0 -OutputDirectory artifacts/release-0.9 -SigningKeyPath $env:FLUENTSNAP_KEY
+pwsh -File tools/Publish.ps1 -Version 0.10.0 -OutputDirectory artifacts/release-0.10 -SigningKeyPath $env:FLUENTSNAP_KEY
 ```
 
 同一提交使用两个标签发布。先在 `vX.Y.Z` 的非 Latest 更新资源页上传两种完整 ZIP 和增量 ZIP，供旧客户端按固定地址读取。再将 `setup-vX.Y.Z` 设为 Latest，仅上传 Setup、`updates.json` 与 `updates.sig`，把 Setup 的 SHA-256 写在正文。两个更新文件的名称与签名格式需要保持兼容。
