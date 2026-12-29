@@ -20,7 +20,7 @@ internal sealed class SelectionToolbar
         ("Cancel", "取消  Esc"), ("Done", "双击选区或按 Enter 复制")
     ];
 
-    private static readonly Color Blue = Color.FromArgb(0, 103, 192);
+    private static Color Accent => ThemePalette.Current.Light;
     private static readonly Color Dark = Color.FromArgb(32, 41, 54);
     private static readonly Color Border = Color.FromArgb(212, 219, 229);
     private readonly List<Button> _buttons = [];
@@ -207,15 +207,15 @@ internal sealed class SelectionToolbar
         bool enabled = Enabled(button, s);
         bool active = key == (s.Tool?.ToString() ?? "Move") || (key == "Width" && button.Index == s.WidthIndex)
             || (key == "Corners" && s.CornerRadius > 0);
-        var ink = !enabled ? Color.FromArgb(169, 178, 192) : active ? Blue : Dark;
+        var ink = !enabled ? Color.FromArgb(169, 178, 192) : active ? Accent : Dark;
         if (hover && key == "Cancel") ink = Color.Firebrick;
         if (key == "Done" || active || (hover && enabled))
         {
             Color background = key switch
             {
-                "Done" => hover ? Color.FromArgb(0, 89, 169) : Blue,
+                "Done" => hover ? ThemePalette.Current.Hover : Accent,
                 "Cancel" => Color.MistyRose,
-                _ => active ? Color.FromArgb(220, 237, 255) : Color.FromArgb(238, 242, 248)
+                _ => active ? ThemePalette.Current.Tint : Color.FromArgb(238, 242, 248)
             };
             using var fill = new SolidBrush(background);
             g.FillRoundedRectangle(fill, RectangleF.Inflate(r, -u, -u), new SizeF(6 * u, 6 * u));
@@ -234,7 +234,7 @@ internal sealed class SelectionToolbar
             using var edge = new Pen(Color.FromArgb(45, Dark), u);
             g.DrawEllipse(edge, x - 9 * u, y - 9 * u, 18 * u, 18 * u);
             if (button.Index != s.ColorIndex) return;
-            using var ring = new Pen(Blue, 1.8f * u);
+            using var ring = new Pen(Accent, 1.8f * u);
             g.DrawEllipse(ring, x - 12.5f * u, y - 12.5f * u, 25 * u, 25 * u);
             ToolIcons.Draw(g, "Done", new RectangleF(x - 7 * u, y - 7 * u, 14 * u, 14 * u),
                 color.R > 225 && color.G > 155 ? Dark : Color.White);

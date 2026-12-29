@@ -488,7 +488,7 @@ internal sealed class SelectionOverlay : Form
 
         var r = _session.Area;
         float d = 8 * scale;
-        using var edge = new Pen(Color.FromArgb(0, 103, 192), scale * 1.5f);
+        using var edge = new Pen(ThemePalette.Current.Light, scale * 1.5f);
         graphics.SmoothingMode = SmoothingMode.AntiAlias;
         foreach (int x in new[] { r.Left, r.Left + r.Width / 2, r.Right })
         foreach (int y in new[] { r.Top, r.Top + r.Height / 2, r.Bottom })

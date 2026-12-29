@@ -1,4 +1,4 @@
-# FluentSnap 0.10.0
+# FluentSnap 0.11.0
 
 FluentSnap 是一款基于 WinUI 3 的轻量 Windows x64 截图工具，支持选区标注、桌面贴图、滚动长截图和离线文字识别。
 
@@ -25,6 +25,23 @@ FluentSnap 是一款基于 WinUI 3 的轻量 Windows x64 截图工具，支持�
 - 已使用 v0.5.0 或更新版本时，推荐直接在「…」→「检查更新」升级。手动覆盖前请先保存截图和贴图，从托盘退出 FluentSnap。
 - 旧离线版可复用经校验的本地运行时。若安装目录的运行时不匹配，请使用应用内更新。原 ZIP 版本也可以继续使用应用内更新。
 - 可从 Windows「已安装的应用」卸载 FluentSnap。卸载时保留系统共享的运行时。
+
+## 个性化
+
+点击主窗口右上角的调色板，或按 **Ctrl + 逗号** 打开「个性化」。选择后可即时预览，点击「保存」保留设置，点击「取消」或按 Esc 撤销本次预览。
+
+<p>
+  <img src="docs/images/appearance-light.png" width="49%" alt="浅色个性化设置，选中青瓷配色并开启应用图标跟色" />
+  <img src="docs/images/appearance-dark.png" width="49%" alt="深色个性化设置，选中紫藤配色并开启应用图标跟色" />
+</p>
+
+- **外观模式**可跟随 Windows，也可固定为浅色或深色。
+- **主题配色**提供 8 套预设。「系统色」跟随 Windows 强调色。点「自定义」可从色谱选色或输入六位色值，例如 `#5619A5`。点色值旁的铅笔可从当前颜色开始调整。
+- **应用图标跟随主题色**默认关闭。开启后，标题栏、运行中的任务栏和托盘图标会即时预览。保存后，FluentSnap 还会同步当前用户桌面、开始菜单和任务栏中指向该副本的快捷方式。关闭跟色并保存即可恢复默认图标。
+
+![默认图标和经典、海风、青瓷、松林、暖砂、樱花、紫藤、石墨八种配色在浅色与深色背景上的效果](docs/images/theme-icons.png)
+
+手动指定的第三方图标会保留。部分 Windows 固定项没有可写的快捷方式，或仍显示缓存图标。若任务栏没有更新，可以从已换色的桌面或开始菜单快捷方式重新固定。应用程序文件和安装包保留原图标。
 
 ## 全局快捷键
 
@@ -73,7 +90,7 @@ FluentSnap 是一款基于 WinUI 3 的轻量 Windows x64 截图工具，支持�
 
 ## 更新与校验
 
-在主窗口「…」或托盘右键菜单选择 **「检查更新…」**。从 v0.10.0 起，更新窗口会跟随系统切换深浅色。发现新版本时，可以先看版本变化、下载量和「更新日志」，再决定是否下载。
+在主窗口「…」或托盘右键菜单选择 **「检查更新…」**。更新窗口沿用「个性化」中的外观模式和主题配色。发现新版本时，可以先看版本变化、下载量和「更新日志」，再决定是否下载。
 
 <p>
   <img src="docs/images/update-light.png" width="49%" alt="浅色检查更新窗口，显示当前版本、新版本和增量包大小" />
@@ -108,7 +125,7 @@ dotnet run --project src/FluentSnap -c Release
 发布者使用 PowerShell 7 和 Inno Setup 6.7.4 运行 [tools/Publish.ps1](tools/Publish.ps1)，将 `FLUENTSNAP_KEY` 设为仓库外签名私钥的路径。私钥由发布者单独保管。以下命令在空目录中生成 Setup、两种完整包、更新清单、签名和校验文件。可用 `-IsccPath` 指定 ISCC.exe 或用 `-SkipSetup` 跳过安装包。构建安装包时会下载并核验 [Inno Setup 简体中文语言文件](https://github.com/jrsoftware/issrc/blob/is-6_7_4/Files/Languages/Unofficial/ChineseSimplified.isl)。要生成增量包，请额外传入可信上版的 `-PreviousDirectory` 和 `-PreviousVersion`。
 
 ```powershell
-pwsh -File tools/Publish.ps1 -Version 0.10.0 -OutputDirectory artifacts/release-0.10 -SigningKeyPath $env:FLUENTSNAP_KEY
+pwsh -File tools/Publish.ps1 -Version 0.11.0 -OutputDirectory artifacts/release-0.11 -SigningKeyPath $env:FLUENTSNAP_KEY
 ```
 
 同一提交使用两个标签发布。先在 `vX.Y.Z` 的非 Latest 更新资源页上传两种完整 ZIP 和增量 ZIP，供旧客户端按固定地址读取。再将 `setup-vX.Y.Z` 设为 Latest，仅上传 Setup、`updates.json` 与 `updates.sig`，把 Setup 的 SHA-256 写在正文。两个更新文件的名称与签名格式需要保持兼容。

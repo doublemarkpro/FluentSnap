@@ -23,6 +23,7 @@
                     <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="White"/>
                     <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="White"/>
                     <SolidColorBrush x:Key="Wave" Color="#75FFFFFF"/>
+                    <SolidColorBrush x:Key="AccentWave" Color="#244F7AFF"/>
                     <SolidColorBrush x:Key="Trace" Color="#99FFFFFF"/>
                     <LinearGradientBrush x:Key="Sky" StartPoint="0,0.9" EndPoint="1,0.1">
                         <GradientStop Color="#E0F0FF"/>
@@ -50,6 +51,7 @@
                     <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="#0D213C"/>
                     <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#0D213C"/>
                     <SolidColorBrush x:Key="Wave" Color="#12FFFFFF"/>
+                    <SolidColorBrush x:Key="AccentWave" Color="#244F7AFF"/>
                     <SolidColorBrush x:Key="Trace" Color="#2DFFFFFF"/>
                     <LinearGradientBrush x:Key="Sky" StartPoint="0,0.9" EndPoint="1,0.1">
                         <GradientStop Color="#192436"/>
@@ -73,6 +75,7 @@
                     <SolidColorBrush x:Key="PrimaryFill" Color="{ThemeResource SystemColorHighlightColor}"/>
                     <SolidColorBrush x:Key="PrimaryText" Color="{ThemeResource SystemColorHighlightTextColor}"/>
                     <SolidColorBrush x:Key="Wave" Color="Transparent"/>
+                    <SolidColorBrush x:Key="AccentWave" Color="Transparent"/>
                     <SolidColorBrush x:Key="Trace" Color="Transparent"/>
                     <SolidColorBrush x:Key="Sky" Color="{ThemeResource SystemColorWindowColor}"/>
                     <SolidColorBrush x:Key="Fade" Color="Transparent"/>
@@ -90,7 +93,7 @@
             <Viewbox Stretch="Fill" IsHitTestVisible="False">
                 <Canvas Width="468" Height="138">
                     <Path Data="M0,72 C160,177 269,-2 375,0 H468 V138 H0Z" Fill="{ThemeResource Wave}"/>
-                    <Path Data="M103,138 C282,90 294,7 468,24 V138Z" Fill="#244F7AFF"/>
+                    <Path Data="M103,138 C282,90 294,7 468,24 V138Z" Fill="{ThemeResource AccentWave}"/>
                     <Path Data="M230,138 C318,98 398,35 468,57 V138Z" Fill="{ThemeResource Wave}"/>
                     <Path Data="M186,138 C274,120 372,31 468,43" Stroke="{ThemeResource Trace}" StrokeThickness="1"/>
                 </Canvas>

@@ -93,6 +93,17 @@ internal sealed class TrayIcon : IDisposable
         EnsureReady();
     }
 
+    // ThemeIcons owns the HICON. Retain it for Explorer restarts and retries,
+    // then switch back to our original icon before the owner releases it.
+    internal void SetIcon(nint handle)
+    {
+        if (_disposed) return;
+        if (handle == 0) handle = _icon.Handle;
+        if (_data.Icon == handle) return;
+        _data.Icon = handle;
+        EnsureReady();
+    }
+
     private nint WindowMessage(nint hwnd, uint msg, nuint wp, nint lp, nuint id, nuint data)
     {
         if (msg == _taskbarCreated && msg != 0) EnsureReady();

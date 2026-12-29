@@ -4,5 +4,9 @@ namespace FluentSnap.Controls;
 
 public sealed partial class UpdateArt : UserControl
 {
-    public UpdateArt() => InitializeComponent();
+    public UpdateArt()
+    {
+        InitializeComponent();
+        if (AppTheme.ArtColor is uint rgb) new ArtPalette(Scene).Apply(rgb);
+    }
 }

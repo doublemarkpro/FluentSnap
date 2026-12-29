@@ -39,7 +39,7 @@ internal static class PinChrome
     {
         var content = new Rectangle(1, 1, client.Width - 2, client.Height - 2);
         if (content.Width < 1 || content.Height < 1) return;
-        using var outline = new Pen(pinned ? Color.FromArgb(26, 119, 213) : Color.FromArgb(98, 113, 132));
+        using var outline = new Pen(pinned ? ThemePalette.Current.Light : Color.FromArgb(98, 113, 132));
         if (Image.IsAlphaPixelFormat(image.PixelFormat) || content.Size != image.Size)
             g.FillRectangle(Brushes.White, content);
         if (corner > 0)
@@ -134,7 +134,7 @@ internal static class PinChrome
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
         DrawStrip(g, width);
         using var highlight = new SolidBrush(Color.FromArgb(220, 233, 251));
-        using var selected = new SolidBrush(Color.FromArgb(234, 243, 255));
+        using var selected = new SolidBrush(ThemePalette.Current.Tint);
         if (pinned || hovered == PinAction.TopMost)
             g.FillRoundedRectangle(hovered == PinAction.TopMost ? highlight : selected,
                 new RectangleF(1, 1, divider - 2, 26), new SizeF(6, 6));
@@ -142,7 +142,7 @@ internal static class PinChrome
             g.FillRoundedRectangle(highlight, new RectangleF(divider + 1, 1, width - divider - 2, 26), new SizeF(6, 6));
 
         using var ink = new SolidBrush(Color.FromArgb(31, 48, 70));
-        using var pinInk = new SolidBrush(pinned ? Color.FromArgb(0, 95, 181) : ink.Color);
+        using var pinInk = new SolidBrush(pinned ? ThemePalette.Current.Light : ink.Color);
         using var pen = new Pen(pinInk, 1.5f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
         var icon = g.Save();
         g.TranslateTransform(expanded ? 15 : 14, 14);

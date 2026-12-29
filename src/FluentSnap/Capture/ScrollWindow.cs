@@ -30,7 +30,7 @@ internal sealed class ScrollWindow : Form
     private long _next, _afterMove;
     private int _unchanged;
     private static readonly Color Ink = Color.FromArgb(28, 40, 59);
-    private static readonly Color Accent = Color.FromArgb(0, 103, 192);
+    private static Color Accent => ThemePalette.Current.Light;
     public CaptureResult? Result { get; private set; }
 
     internal ScrollWindow(CaptureResult initial, nint targetRoot)
@@ -340,7 +340,7 @@ internal sealed class ScrollWindow : Form
         {
             var g = e.Graphics;
             bool over = Enabled && ClientRectangle.Contains(PointToClient(MousePosition));
-            var fill = primary ? over ? Color.FromArgb(0, 84, 157) : Accent :
+            var fill = primary ? over ? ThemePalette.Current.Hover : Accent :
                        over ? Color.FromArgb(220, 236, 254) : Color.FromArgb(239, 243, 248);
             g.Clear(Color.White);
             g.SmoothingMode = SmoothingMode.AntiAlias;

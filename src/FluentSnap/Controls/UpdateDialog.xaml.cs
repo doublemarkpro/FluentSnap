@@ -3,6 +3,8 @@ using FluentSnap.Updates;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Color = System.Drawing.Color;
 
 namespace FluentSnap.Controls;
 
@@ -19,12 +21,41 @@ public sealed partial class UpdateDialog : ContentDialog
     {
         InitializeComponent();
         XamlRoot = root;
+        RequestedTheme = AppTheme.Mode;
+        if (AppTheme.ArtColor is uint rgb) ApplyPalette(rgb);
         _current = current;
         Edition.Text = edition;
         Notes.NavigateUri = new Uri(ReleaseClient.Releases + "/latest");
         Card.Width = Math.Min(468, Math.Max(300, root.Size.Width - 52));
         if (Card.Width < 425) Art.Visibility = Visibility.Collapsed;
         Checking();
+    }
+
+    private void ApplyPalette(uint rgb)
+    {
+        // Keep high-contrast colors and semantic success/warning indicators intact.
+        foreach (bool dark in new[] { false, true })
+        {
+            var palette = (ResourceDictionary)Resources.ThemeDictionaries[dark ? "Default" : "Light"];
+            SolidColorBrush Solid(string key) => (SolidColorBrush)palette[key];
+            foreach (string key in new[] { "Surface", "Footer", "TextStrong", "TextQuiet", "Line", "ActionFill", "AccentWave" })
+            {
+                var brush = Solid(key);
+                brush.Color = ArtPalette.Tint(brush.Color, rgb);
+            }
+            foreach (string key in new[] { "Sky", "Fade" })
+                foreach (var stop in ((LinearGradientBrush)palette[key]).GradientStops)
+                    stop.Color = ArtPalette.Tint(stop.Color, rgb);
+
+            var accent = AppTheme.Accent(dark);
+            var toward = dark ? Color.White : Color.Black;
+            Solid("ActionInk").Color = AppTheme.ToUI(ThemePalette.Mix(accent, toward, .08));
+            Solid("PrimaryFill").Color = AppTheme.ToUI(accent);
+            Solid("AccentButtonBackgroundPointerOver").Color = AppTheme.ToUI(ThemePalette.Mix(accent, toward, .13));
+            Solid("AccentButtonBackgroundPressed").Color = AppTheme.ToUI(ThemePalette.Mix(accent, toward, .22));
+            foreach (string key in new[] { "PrimaryText", "AccentButtonForegroundPointerOver", "AccentButtonForegroundPressed" })
+                Solid(key).Color = AppTheme.ToUI(AppTheme.OnAccent(dark));
+        }
     }
 
     private static string Size(long bytes) => bytes < 1048576

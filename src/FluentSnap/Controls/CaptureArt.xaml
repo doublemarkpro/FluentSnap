@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
     <Viewbox Stretch="Uniform">
-        <Canvas Width="248" Height="166">
+        <Canvas x:Name="Scene" Width="248" Height="166">
             <Ellipse Width="183" Height="16" Canvas.Left="35" Canvas.Top="140" Fill="#101E69B0"/>
             <Rectangle Width="156" Height="106" Canvas.Left="45" Canvas.Top="26" RadiusX="15" RadiusY="15"
                        Fill="#36358CEB" RenderTransformOrigin="0.5,0.5">

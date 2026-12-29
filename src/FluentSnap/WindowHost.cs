@@ -45,7 +45,7 @@ internal sealed class WindowHost : IDisposable
     public async Task ShowSettingsAsync(XamlRoot root)
     {
         if (_dialog != null) return;
-        _dialog = new HotkeyDialog(_bindings) { XamlRoot = root };
+        _dialog = new HotkeyDialog(_bindings) { XamlRoot = root, RequestedTheme = AppTheme.Mode };
         try { await _dialog.ShowAsync(); }
         finally { _dialog = null; }
     }

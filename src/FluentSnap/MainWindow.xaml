@@ -7,7 +7,7 @@
     <Window.SystemBackdrop>
         <MicaBackdrop/>
     </Window.SystemBackdrop>
-    <Grid x:Name="Root" RowDefinitions="40,Auto,Auto,*,Auto" Language="zh-CN" KeyboardAcceleratorPlacementMode="Hidden">
+    <Grid x:Name="Root" RowDefinitions="32,Auto,Auto,*,Auto" Language="zh-CN" KeyboardAcceleratorPlacementMode="Hidden">
         <Grid.Resources>
             <Style x:Key="Tab" TargetType="ToggleButton">
                 <Setter Property="MinWidth" Value="78"/>
@@ -39,8 +39,8 @@
 
         <Grid x:Name="DragBar" Background="Transparent">
             <StackPanel Orientation="Horizontal" Margin="17,0,0,0" Spacing="9">
-                <Image Source="ms-appx:///Assets/Logo.png" Width="20" Height="20"/>
-                <TextBlock Text="FluentSnap" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <Image x:Name="TitleLogo" Source="ms-appx:///Assets/Logo.png" Width="18" Height="18" VerticalAlignment="Center"/>
+                <TextBlock Text="FluentSnap" FontSize="13" Margin="0,0,0,2" FontWeight="SemiBold" VerticalAlignment="Center"/>
             </StackPanel>
         </Grid>
 
@@ -97,15 +97,19 @@
                 <Button x:Name="ClipboardPin" Style="{StaticResource SubtleButtonStyle}" Click="ClipboardPin_Click" AutomationProperties.Name="剪贴板贴图">
                     <StackPanel Orientation="Horizontal" Spacing="7">
                         <FontIcon Glyph="&#xE77F;" FontSize="16"/>
-                        <TextBlock Text="贴图"/>
+                        <TextBlock x:Name="ClipboardPinLabel" Text="贴图"/>
                     </StackPanel>
                 </Button>
                 <Button x:Name="HotkeyMenu" Style="{StaticResource SubtleButtonStyle}" Click="Hotkeys_Click"
                         AutomationProperties.Name="快捷键设置" ToolTipService.ToolTip="自定义全局快捷键">
                     <StackPanel Orientation="Horizontal" Spacing="7">
                         <FontIcon Glyph="&#xE765;" FontSize="16"/>
-                        <TextBlock Text="快捷键"/>
+                        <TextBlock x:Name="HotkeyLabel" Text="快捷键"/>
                     </StackPanel>
+                </Button>
+                <Button x:Name="AppearanceButton" Width="34" Padding="0" Height="34" Style="{StaticResource SubtleButtonStyle}"
+                        Click="Appearance_Click" AutomationProperties.Name="个性化" ToolTipService.ToolTip="个性化 · 主题与图标 (Ctrl+,)">
+                    <FontIcon Glyph="&#xE790;" FontSize="16"/>
                 </Button>
                 <Button x:Name="MoreMenu" Width="34" Padding="0" Height="34" Style="{StaticResource SubtleButtonStyle}"
                         AutomationProperties.Name="更多" ToolTipService.ToolTip="更多操作">
@@ -115,6 +119,7 @@
                             <MenuFlyoutItem Text="隐藏 / 显示贴图" Click="Toggle_Click"/>
                             <MenuFlyoutItem Text="关闭所有贴图" Click="ClosePins_Click"/>
                             <MenuFlyoutSeparator/>
+                            <MenuFlyoutItem Text="个性化…" Click="Appearance_Click" KeyboardAcceleratorTextOverride="Ctrl+,"/>
                             <ToggleMenuFlyoutItem x:Name="AutoCopy" Text="截图进入编辑器时自动复制"/>
                             <ToggleMenuFlyoutItem x:Name="StartWithWindows" Text="开机自启动" Click="StartWithWindows_Click"
                                                   ToolTipService.ToolTip="登录 Windows 后静默启动到托盘，不打开主窗口"
@@ -144,9 +149,9 @@
                 <Grid x:Name="Welcome">
                     <Grid.Background>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                            <GradientStop Color="#043077FF"/>
-                            <GradientStop Color="#100398FF" Offset="0.52"/>
-                            <GradientStop Color="#0362E8FC" Offset="1"/>
+                            <GradientStop x:Name="TintStart" Color="#043077FF"/>
+                            <GradientStop x:Name="TintCenter" Color="#100398FF" Offset="0.52"/>
+                            <GradientStop x:Name="TintEnd" Color="#0362E8FC" Offset="1"/>
                         </LinearGradientBrush>
                     </Grid.Background>
                     <StackPanel x:Name="Intro" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="13">

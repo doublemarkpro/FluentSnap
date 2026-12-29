@@ -21,7 +21,7 @@ public sealed partial class Editor
     private Color SelectedColor => MarkStyle.Colors[_colorIndex];
     private bool Dark => ActualTheme == ElementTheme.Dark;
     private Color Ink => Dark ? Color.WhiteSmoke : Color.FromArgb(37, 47, 61);
-    private Color Accent => Dark ? Color.FromArgb(113, 193, 255) : Color.FromArgb(0, 95, 184);
+    private Color Accent => AppTheme.Accent(Dark);
 
     private static SolidColorBrush Brush(Color color) =>
         new(Windows.UI.Color.FromArgb(color.A, color.R, color.G, color.B));
@@ -96,7 +96,7 @@ public sealed partial class Editor
         RefreshToolbar();
     }
 
-    private void RefreshToolbar()
+    internal void RefreshToolbar()
     {
         UndoButton.Content = Icon("Undo", Ink);
         RedoButton.Content = Icon("Redo", Ink);

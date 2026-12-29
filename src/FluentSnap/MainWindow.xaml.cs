@@ -29,18 +29,13 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(DragBar);
-        Root.ActualThemeChanged += (_, _) => UpdateCaption();
-        Root.Loaded += (_, _) =>
-        {
-            UpdateCaption();
-            _firstLoad.TrySetResult();
-        };
         var icon = Path.Combine(AppContext.BaseDirectory, "Assets", "FluentSnap.ico");
-        AppWindow.SetIcon(icon);
         _hwnd = WindowNative.GetWindowHandle(this);
         _host = new WindowHost(_hwnd, AppWindow, action => DispatcherQueue.TryEnqueue(() => OnHotkey(action)));
         _tray = new TrayIcon(_hwnd, icon, command => DispatcherQueue.TryEnqueue(() => OnTray(command)));
         _lifetime = WindowLifetime.Load(out var warning);
+        _themeIcons = new ThemeIcons(_hwnd, AppWindow, TitleLogo, _tray);
+        InitializeAppearance();
         CloseToTray.IsChecked = _lifetime.CloseToTray;
         if (warning != null) Report(warning);
         RefreshShortcuts();
@@ -56,6 +51,7 @@ public sealed partial class MainWindow : Window
         {
             _closed = true;
             _firstLoad.TrySetCanceled();
+            DisposeAppearance();
             _tray.Dispose();
             _host.Dispose();
             PinManager.CloseAll();
@@ -80,7 +76,8 @@ public sealed partial class MainWindow : Window
 
     private void UpdateCaption()
     {
-        var foreground = Root.ActualTheme == ElementTheme.Dark ? Microsoft.UI.Colors.White : Microsoft.UI.Colors.Black;
+        var foreground = _accessibility.HighContrast ? AppTheme.ToUI(System.Drawing.SystemColors.WindowText) :
+            Root.ActualTheme == ElementTheme.Dark ? Microsoft.UI.Colors.White : Microsoft.UI.Colors.Black;
         AppWindow.TitleBar.ButtonForegroundColor = foreground;
         AppWindow.TitleBar.ButtonInactiveForegroundColor = Windows.UI.Color.FromArgb(140, foreground.R, foreground.G, foreground.B);
         UpdateModeIcons();
@@ -90,7 +87,7 @@ public sealed partial class MainWindow : Window
     {
         var normal = Root.ActualTheme == ElementTheme.Dark ? System.Drawing.Color.WhiteSmoke : System.Drawing.Color.FromArgb(37, 47, 61);
         Microsoft.UI.Xaml.Media.ImageSource Glyph(CaptureMode mode) =>
-            Controls.Editor.Icon(mode.ToString(), mode == _mode ? System.Drawing.Color.White : normal, 18).Source;
+            Controls.Editor.Icon(mode.ToString(), mode == _mode ? SelectedInk : normal, 18).Source;
         RegionIcon.Source = Glyph(CaptureMode.Region);
         WindowIcon.Source = Glyph(CaptureMode.Window);
         ScreenIcon.Source = Glyph(CaptureMode.FullScreen);
@@ -311,7 +308,7 @@ public sealed partial class MainWindow : Window
         await BringForwardAsync();
         var prompt = new ContentDialog
         {
-            XamlRoot = Root.XamlRoot,
+            XamlRoot = Root.XamlRoot, RequestedTheme = AppTheme.Mode,
             Title = "保留当前标注？",
             Content = closing ? "关闭后，未导出的标注将丢失。" : "继续后，新的图片将替换当前图片。",
             PrimaryButtonText = closing ? "保存并关闭" : "另存为并继续",
@@ -438,7 +435,7 @@ public sealed partial class MainWindow : Window
     private async Task<ContentDialogResult> ExtractAsync(Bitmap image, bool offerEditor)
     {
         await BringForwardAsync();
-        var dialog = new Controls.OcrDialog(image, offerEditor) { XamlRoot = Root.XamlRoot };
+        var dialog = new Controls.OcrDialog(image, offerEditor) { XamlRoot = Root.XamlRoot, RequestedTheme = AppTheme.Mode };
         var result = await dialog.ReadAsync();
         if (result == ContentDialogResult.Primary)
         {
@@ -535,7 +532,7 @@ public sealed partial class MainWindow : Window
         if (PinManager.Count == 0) { Report("当前没有贴图"); return; }
         var prompt = new ContentDialog
         {
-            XamlRoot = Root.XamlRoot, Title = $"关闭所有 {PinManager.Count} 张贴图？",
+            XamlRoot = Root.XamlRoot, RequestedTheme = AppTheme.Mode, Title = $"关闭所有 {PinManager.Count} 张贴图？",
             Content = "未保存的贴图将无法恢复。", PrimaryButtonText = "关闭贴图", CloseButtonText = "取消"
         };
         if (await prompt.ShowAsync() == ContentDialogResult.Primary) PinManager.CloseAll();
@@ -556,7 +553,7 @@ public sealed partial class MainWindow : Window
         await BringForwardAsync();
         var prompt = new ContentDialog
         {
-            XamlRoot = Root.XamlRoot, Title = "退出 FluentSnap？",
+            XamlRoot = Root.XamlRoot, RequestedTheme = AppTheme.Mode, Title = "退出 FluentSnap？",
             Content = $"退出会关闭 {count} 张贴图，未保存的贴图将无法恢复。",
             PrimaryButtonText = "退出", CloseButtonText = "取消"
         };

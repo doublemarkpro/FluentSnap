@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
     <Viewbox Stretch="Uniform">
-        <Canvas Width="180" Height="126">
+        <Canvas x:Name="Scene" Width="180" Height="126">
             <!-- The pale back card picks up the color of the banner. -->
             <Canvas>
                 <Canvas.RenderTransform>

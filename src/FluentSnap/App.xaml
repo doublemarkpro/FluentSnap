@@ -19,6 +19,20 @@
             <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="White"/>
             <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="White"/>
             <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="White"/>
+            <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#0067C0"/>
+            <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#005BAE"/>
+            <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="#004F9A"/>
+            <SolidColorBrush x:Key="ToggleSwitchStrokeOn" Color="#0067C0"/>
+            <SolidColorBrush x:Key="ToggleSwitchStrokeOnPointerOver" Color="#005BAE"/>
+            <SolidColorBrush x:Key="ToggleSwitchStrokeOnPressed" Color="#004F9A"/>
+            <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="White"/>
+            <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="White"/>
+            <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" Color="White"/>
+            <SolidColorBrush x:Key="SliderTrackValueFill" Color="#0067C0"/>
+            <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#005BAE"/>
+            <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="#004F9A"/>
+            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#0067C0"/>
+            <SolidColorBrush x:Key="TextControlSelectionHighlightColor" Color="#0067C0"/>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

@@ -9,6 +9,7 @@ internal enum CloseAction { HideToTray, Minimize, RequestQuit }
 internal sealed record WindowLifetime
 {
     public bool CloseToTray { get; init; } = true;
+    public AppearanceSettings Appearance { get; init; } = new();
 
     internal static CloseAction OnClose(bool keepRunning, bool trayAvailable) =>
         !keepRunning ? CloseAction.RequestQuit :
@@ -20,11 +21,22 @@ internal sealed record WindowLifetime
     internal static bool NeedsExport(bool modified, uint copiedSequence, uint currentSequence) =>
         modified && (copiedSequence == 0 || copiedSequence != currentSequence);
 
+    internal static (double Height, double BottomPadding) CaptionLayout(int buttonPixels, double scale, bool restored)
+    {
+        // XAML uses effective pixels. The restored client area begins one physical
+        // pixel below the caption, so move the centered content up by one pixel.
+        double height = buttonPixels / scale;
+        return (height is >= 24 and <= 64 ? height : 32, restored ? 2 / scale : 0);
+    }
+
     private static string SettingsPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FluentSnap", "window.json");
 
-    internal static WindowLifetime Parse(string json) =>
-        JsonSerializer.Deserialize<WindowLifetime>(json) ?? throw new JsonException();
+    internal static WindowLifetime Parse(string json)
+    {
+        var settings = JsonSerializer.Deserialize<WindowLifetime>(json) ?? throw new JsonException();
+        return settings with { Appearance = settings.Appearance?.Normalize() ?? new() };
+    }
 
     internal static WindowLifetime Load(out string? warning)
     {

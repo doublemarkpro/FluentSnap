@@ -39,7 +39,7 @@ internal static class Selection
 
         if (selection.IsEmpty)
             return;
-        using var pen = new Pen(Color.FromArgb(0, 103, 192), 2 * scale);
+        using var pen = new Pen(ThemePalette.Current.Light, 2 * scale);
         if (outline != null)
         {
             state = graphics.Save();

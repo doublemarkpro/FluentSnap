@@ -13,6 +13,9 @@
     <Compile Include="../../src/FluentSnap/Shortcuts/HotkeyBindings.cs" Link="HotkeyBindings.cs" />
     <Compile Include="../../src/FluentSnap/ImageTransfer.cs" Link="ImageTransfer.cs" />
     <Compile Include="../../src/FluentSnap/WindowLifetime.cs" Link="WindowLifetime.cs" />
+    <Compile Include="../../src/FluentSnap/Appearance/AppearanceSettings.cs" Link="AppearanceSettings.cs" />
+    <Compile Include="../../src/FluentSnap/Appearance/ThemeIconArtwork.cs" Link="ThemeIconArtwork.cs" />
+    <Content Include="../../src/FluentSnap/Assets/FluentSnap.ico" Link="Assets/FluentSnap.ico" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../../src/FluentSnap/StartupRegistration.cs" Link="StartupRegistration.cs" />
     <Compile Include="../../src/FluentSnap/Updates/*.cs" Link="Updates/%(Filename)%(Extension)" />
   </ItemGroup>

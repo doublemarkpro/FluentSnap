@@ -38,6 +38,11 @@ internal static class PinManager
         lock (Gate) _session?.Post(_session.ToggleVisibility);
     }
 
+    internal static void RefreshAppearance()
+    {
+        lock (Gate) _session?.Post(_session.RefreshAppearance);
+    }
+
     public static void CloseAll()
     {
         lock (Gate) _session?.Post(_session.CloseAll);
@@ -121,6 +126,11 @@ internal static class PinManager
                 // Let the current Close/Dispose finish before unwinding the message loop.
                 _dispatcher!.BeginInvoke(Application.ExitThread);
             }
+        }
+
+        public void RefreshAppearance()
+        {
+            foreach (var window in _windows) window.Invalidate();
         }
 
         public void ToggleVisibility()
